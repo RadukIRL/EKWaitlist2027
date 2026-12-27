@@ -6,7 +6,7 @@ both retail World of Warcraft (Midnight 12.1.x) and World of Warcraft: Forever
 are listed below. The original 2006 documentation follows after them; where the
 two differ, the newer sections are right.
 
-**Helping to test 12.1.8?** Start with [Testing this version](#testing-this-version).
+**Helping to test 12.1.9?** Start with [Testing this version](#testing-this-version).
 
 ## Credits
 
@@ -29,7 +29,7 @@ until they agree to license it.
 
 ## Install
 
-1. Download `EKWaitlist2027-12.1.8.zip` from the
+1. Download `EKWaitlist2027-12.1.9.zip` from the
    [latest release](https://github.com/RadukIRL/EKWaitlist2027/releases/latest).
    Don't use Code > Download ZIP: that zip's folder is named
    `EKWaitlist2027-master` and the game will not load it.
@@ -69,13 +69,14 @@ from the committed files with `git archive`. The zip holds one top folder,
 
 ## Testing this version
 
-**Get the right version.** Install 12.1.8 from the
+**Get the right version.** Install 12.1.9 from the
 [latest release](https://github.com/RadukIRL/EKWaitlist2027/releases/latest).
 The title bar of the window shows the version.
 
 **Before you start**
 
-- Update everyone who shares a list or attendance: 12.1.8 does not share with 12.1.7.
+- Update everyone who shares attendance: 12.1.9 does not share it with older versions.
+  The wait list itself is shared with 12.1.8, but not with 12.1.7.
 - With the game closed, back up
   `WTF\Account\<ACCOUNT>\SavedVariables\EKWaitlist2027.lua`.
 - Type `/console scriptErrors 1` so that errors show on screen.
@@ -84,16 +85,18 @@ The title bar of the window shows the version.
 
 | # | Who | Do this | Expect |
 |---|---|---|---|
-| 1 | Anyone | Log in, open and move the window, `/reload` | No errors; the title says 12.1.8, the Attendance panel is under Next up, and the window stays where you put it |
+| 1 | Anyone | Log in, open and move the window, `/reload` | No errors; the title says 12.1.9, the Attendance panel is under Next up, and the window stays where you put it |
 | 2 | Anyone | Change some options, `/reload` | They stay as you set them |
 | 3 | Two officers, on different realms if you can | Each adds a different player; wait 15 seconds | Both see both players, with the right names |
 | 4 | Officer | Turn on whisper commands in the options; someone whispers `wl add`, then `wl remove` | They are added, removed, and get replies |
 | 5 | Raid leader | Leave a player on the list for a while, then click **Invite** in Next up | They are invited, leave the list on joining, and their bench time clears for every officer |
 | 6 | Raid leader | Stand near the raid in a raid instance, out of combat, for 20 minutes; then look at the Attendance panel | Everyone in the raid and on the bench is listed; mains show an item level |
-| 7 | Two officers | Compare `/ekwl attendance` a few minutes after the raid | The same numbers |
-| 8 | Two players, one not in the guild | `/ekwl sync attendance <player>`; the other accepts with the command shown | Nothing is exchanged before accepting; afterwards both have it |
+| 7 | Two officers | One records a raid the other misses. The other opens **Updates** in the Attendance panel, checks the night and clicks **Add** | Nothing changes until Add; then the night is there and all else is as it was |
+| 8 | Two players | One clicks **Sync**, checks two raids, **Next**, and picks the other; the other clicks **Replace these**, then **Versions** and the version before | Only those two raids change; going back puts the old record back |
 | 9 | Player without a guild | `/ekwl attendance set members everyone`, then raid | Everyone who raids with them is recorded |
-| 10 | Anyone | Use the add-on during and after a boss fight | No errors; changes are shared after the fight |
+| 10 | Raid leader | Click a player, click a night to change it, **Undo**; delete a night, **Undo** | The Att.% follows each change and returns to what it was |
+| 11 | Anyone | **Export**, Ctrl+C, paste into Excel | One row per player, one column per night |
+| 12 | Anyone | Use the add-on during and after a boss fight | No errors; changes are shared after the fight |
 
 On **World of Warcraft: Forever**, do 3, 4, 5 and 6 with full `First Surname`
 names, best with two players who share a first name.
@@ -146,7 +149,7 @@ player's first night, over the last 60 days. Alts count for their main.
 
 - The **Attendance** panel under **Next up** lists everyone with their
   attendance and item level (`*` = not in the guild). Point at a player for
-  details, click for their nights, scroll for more. The **Attendance** button at
+  details, click to see and edit their nights, scroll for more. The **Attendance** button at
   the top of the window shows or hides it.
 - `/ekwl attendance` lists everyone in chat; `/ekwl attendance <name>` shows a player
   night by night. The player tooltip shows it too, and so does the
@@ -182,18 +185,54 @@ back with `default`. Numbers can be `off`, which removes the rule.
 | `ties` | 15 | Attendance decides the bench order within this many minutes of bench time; `off` = bench time only |
 | `itemlevel` | on | Read item levels |
 
-**Sync attendance** with others who have this version:
+**Managing it.** In the panel, click a player for their nights, or **Nights**
+for the list of raids:
 
-- `/ekwl sync attendance officers` (default): with guild officers.
-- `/ekwl sync attendance guild`: with everyone in the guild who chose this too.
-- `/ekwl sync attendance <player>`: once, with any player, in the guild or not.
-  They are asked, and nothing is exchanged until they accept. A player on an
-  unconnected realm must be in your raid or guild.
-- `/ekwl sync attendance off`: keep it to yourself.
+- click a player or a night to switch between present and absent (`*` = edited),
+- **Remove** a player, **Delete night**, or **Don't count** a night,
+- **Undo** takes back your last edits, up to 20, until you log out.
 
-The first two are for guilds and run by themselves. The button on the **Next
-up** panel switches them. Nothing is counted twice: each player keeps the most
-minutes anyone saw. Rules and skipped nights follow the guild's officers.
+An edit is final: later recording and updates do not change that entry. In chat,
+`/ekwl attendance edit <name> <month/day> <present|absent|minutes>`,
+`remove <name>`, `delete <month/day>`, `prune <days>` (deletes older nights)
+and `clear` (starts over) do the same.
+
+**Your record is yours.** Nothing from anyone else goes into it until you accept it.
+
+- **Updates: a raid you missed.** When another officer has a raid, or players in
+  it, that you don't, you are told, and it waits under **Updates**. Check the
+  nights you want, or **Select all**, and click **Add**. Adding only adds: it
+  never lowers or removes anything, and leaves your edits, removed players and
+  deleted nights alone. **Ignore** drops it unless it changes.
+  `/ekwl sync attendance updates officers` (default), `guild` or `off` sets
+  whose raids are offered.
+- **Sync: sending yours.** Click **Sync** in the panel or **Sync attendance**
+  under Next up. Check the raids to send, or **Select all** for the whole
+  record, click **Next**, and choose the officers, the guild or your target.
+  In chat: `/ekwl sync attendance <officers|guild|player>`, with dates after it
+  to send only those (`/ekwl sync attendance officers 12/22 12/26`). Only
+  officers can send to the officers or the guild; anyone can send to a player.
+  A player on an unconnected realm must be in your raid or guild.
+- **Being sent one.** You choose: **Add missing** (only adds what you lack),
+  **Replace mine** (theirs takes the place of yours, with its edits, removed
+  players and deleted nights) or **Decline**. If only some raids were sent, it
+  is **Replace these**, and your other nights are not touched. A raid you are
+  in at that moment is kept when you replace the whole record.
+- **Versions: going back.** Each accept first keeps your record as it was. The
+  last two are under **Versions**; click one to go back to it. It swaps with the
+  one in use, so you can also change your mind. They go on recording, so going
+  back during a raid loses no minutes. In chat: `/ekwl attendance versions` and
+  `/ekwl attendance revert <1|2>`. A third accept drops the oldest version.
+
+**Export.** Click **Export** in the panel, press Ctrl+C, and paste into cell A1
+in Excel or Google Sheets. **Show as CSV** gives the same as comma-separated
+text, to paste into Notepad and save as `attendance.csv`. There is one row per
+player: attendance, first and last item level, then present or absent and the
+item level for each night. The game does not let add-ons write files, so it goes
+through the clipboard. In chat: `/ekwl attendance export [csv]`.
+
+A large record takes a minute or more to send, and waits during boss fights.
+The attendance rules follow the guild's officers.
 
 ### Shared officer list
 
@@ -205,8 +244,8 @@ their changes unless they edit the same player. Removed players are remembered
 for 14 days so a removal isn't undone by an officer who was offline. Nothing
 is sent during chat lockdown (instance encounters). `/ekwl sync` shows the
 status, `/ekwl sync on|off` turns sharing on or off, and `/ekwl sync now`
-sends your list immediately. These are for the wait list; attendance has its
-own setting, `/ekwl sync attendance`. The **Next up** panel shows the sharing status.
+sends your list immediately. These are for the wait list; attendance is
+separate, see above. The **Next up** panel shows the sharing status.
 
 ### Cross-realm guilds (retail) and surnames (Forever)
 
@@ -226,7 +265,7 @@ The two games name characters differently, and EKWaitlist2027 follows each:
   history are put away when you log in to a character in another guild and
   brought back when you return. A list is never sent to the wrong guild.
   A character without a guild uses the list you used last.
-- Officers must all update to 12.1.8: it does not share lists with 12.1.7,
+- Officers must all have 12.1.8 or later: it does not share lists with 12.1.7,
   which did not send realms.
 
 ## Commands
@@ -247,7 +286,17 @@ tests in `tests/`.
 | `/ekwl attendance add <name>` | Credit a player for tonight |
 | `/ekwl attendance skip` | Don't count tonight (again: count it) |
 | `/ekwl attendance rules`, `set <rule> <value/off/default>` | Show or change the rules; `set default` resets all |
-| `/ekwl sync attendance <officers/guild/off/player>` | Sync attendance |
+| `/ekwl attendance nights` | List the raid nights |
+| `/ekwl attendance edit <name> <month/day> <present/absent/minutes>` | Change a player's attendance on a night |
+| `/ekwl attendance remove <name>`, `delete <month/day>` | Remove a player from all nights; delete a night |
+| `/ekwl attendance prune <days>`, `clear` | Delete nights older than that; start over |
+| `/ekwl attendance export [csv]` | Copy the attendance to Excel, or as CSV |
+| `/ekwl attendance undo` | Take back the last edit |
+| `/ekwl attendance updates [add/ignore]` | Raids others have and you don't; add or ignore all |
+| `/ekwl attendance offer [add/replace/decline]` | Answer attendance someone sent you |
+| `/ekwl attendance versions`, `revert <1/2>` | Earlier versions; go back to one |
+| `/ekwl sync attendance <officers/guild/player> [month/day ...]` | Send your attendance, or only those nights |
+| `/ekwl sync attendance updates <officers/guild/off>` | Whose raids are offered to you |
 | `/ekwl role <name> <tank/heal/dps/any>` | Set a player's role |
 | `/ekwl need <tanks> <healers>` | Raid role targets |
 | `/ekwl sync [on/off/now]` | Officer sharing status, on, off, send now |
@@ -309,8 +358,9 @@ officers on different realms, bench fairness, attendance and its rules, item
 level, syncing, every command and every list button. They show the logic is right given how the clients are documented to
 behave; they are not the clients themselves.
 
-Seen working in game (retail, 12.1.7): the add-on loads and its window shows.
-12.1.8 has not been run in either game yet.
+Seen working in game (retail, 12.1.8): the add-on loads, and the window, the
+Next up panel, the Attendance panel and the Att.% column show.
+12.1.9 has not been run in either game yet.
 
 Not yet tested in game:
 
@@ -318,8 +368,9 @@ Not yet tested in game:
 - turning options off, and the movable window keeping its position,
 - whisper commands, hiding them from chat, and behavior in chat lockdown,
 - inviting, /who lookups and announcements,
-- the Next up panel, bench clocks, Invite and Post status,
-- recording a raid night, reading item levels by inspecting, and syncing attendance,
+- the new Attendance panel views, checkboxes, and the window that asks before accepting,
+- bench clocks, Invite and Post status,
+- recording a raid night, reading item levels by inspecting, and sending attendance,
 - sharing between two officers in a real guild,
 - anything on World of Warcraft: Forever beyond loading. Check first: inviting
   and whispering a "First Surname" name, and `/ekwl role First Surname tank`,
@@ -327,6 +378,11 @@ Not yet tested in game:
 
 ## Changelog
 
+- **12.1.9** (2026-12-27): attendance can be edited, pruned and undone. Sync
+  sends the raids you check, or all, and the receiver chooses to add, replace
+  or decline. Raids other officers recorded are offered as updates instead of
+  being merged by themselves. The last two versions are kept to go back to.
+  Export to Excel or CSV.
 - **12.1.8** (2026-12-27): cross-realm guilds on retail and surnames on
   Forever; one list per guild; bench time is no longer lost when an officer
   logs in, and playing clears it for every officer; role changes are shared;

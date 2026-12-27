@@ -68,7 +68,7 @@ EkWaitList_WindowPos = nil;  -- {point, relativePoint, x, y} where the user drag
 -- ------
 -- Variables not saved.
 -- ------
-EkWaitList_Version = "12.1.8"; -- 2026-12-27: cross-realm guilds, Forever surnames. 12.1.7: retail Midnight + WoW Forever port (was 8.2, 7/3/2019)
+EkWaitList_Version = "12.1.9"; -- 2026-12-27: attendance editing, versions and updates. 12.1.8: cross-realm guilds, Forever surnames. 12.1.7: retail Midnight + WoW Forever port (was 8.2, 7/3/2019)
 
 EkWaitList_Slash1 = "/ekwl";
 EkWaitList_Slash2 = "/ekwaitlist";
@@ -821,7 +821,11 @@ function EkWaitList_Command(msg)
 		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance add <name> -- Credit a player for tonight.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance skip -- Don't count tonight (again to count it).");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance rules -- Show the rules; attendance set <rule> <value|off|default> changes one.");
-		EkWaitList_Print2(EkWaitList_Slash1 .. " sync attendance <officers|guild|off|player> -- Sync attendance.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " sync attendance <officers|guild|player> [month/day ...] -- Send them your attendance; they choose what to do with it.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance export [csv] -- Copy your attendance to Excel, or as CSV.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance updates -- Nights other officers have and you don't.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance versions, revert <1|2> -- See or go back to an earlier version.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance nights, edit <name> <month/day> <present|absent|minutes>, remove <name>, delete <month/day>, prune <days>, undo, clear -- Manage attendance.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " role <name> <tank|heal|dps|any> -- Set a player's role.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " need <tanks> <healers> -- Set the raid's role targets.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " sync [on|off|now] -- Share the wait list with other officers.");

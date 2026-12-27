@@ -25,5 +25,5 @@ read_globals = {
 	"LOCALIZED_CLASS_NAMES_MALE", "CLASS_SORT_ORDER", "C_CreatureInfo",
 	"GetServerTime", "UnitInRaid", "UnitInParty", "UnitGroupRolesAssigned", "BACKDROP_DIALOG_32_32", "Ambiguate", "GetTime", "EkCanOfficerChat",
 	"GetInstanceInfo", "C_DateAndTime", "InCombatLockdown", "GetAverageItemLevel", "NotifyInspect", "CanInspect", "ClearInspectPlayer",
-	"C_PaperDollInfo", "InspectFrame", "UnitIsUnit", "UnitIsConnected", "UnitGUID",
+	"C_PaperDollInfo", "InspectFrame", "UnitIsUnit", "UnitIsConnected", "UnitGUID", "UnitIsPlayer", "StaticPopup_Show", "StaticPopup_Hide", "StaticPopupDialogs",
 }
