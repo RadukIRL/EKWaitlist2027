@@ -7,7 +7,7 @@
 --  spot opens, the wait list is ranked by:
 --    1. the role the raid is short of (tank / healer / damage),
 --    2. owed bench time (longest first),
---    3. attendance % (EkImport / EkRaidAttend data, when installed),
+--    3. attendance % (only with the old EkImport add-on; otherwise everyone is 0),
 --    4. wait list position.
 --  The "Next up" panel beside the window shows the top names with a one-click
 --  Invite (an invite needs a mouse click) and a "Post status" button that
@@ -130,11 +130,17 @@ function R.Owed(b, now)
 	return owed;
 end
 
-local function InMyGroup(name)
-	if (not name or name == "") then
-		return false;
+local function GroupKeys()
+	-- Bench keys of everyone in our party or raid (so an alt counts for its main).
+	local keys = {};
+	local raid = IsInRaid and IsInRaid();
+	for i = 1, (raid and GetNumGroupMembers() or GetNumSubgroupMembers()) do
+		local key = R.Key(EkWaitList_Names.UnitName((raid and "raid" or "party") .. i));
+		if (key) then
+			keys[key] = true;
+		end
 	end
-	return (UnitInRaid and UnitInRaid(name)) or (UnitInParty and UnitInParty(name)) or false;
+	return keys;
 end
 
 function R.Reconcile()
@@ -151,16 +157,23 @@ function R.Reconcile()
 			local b = Entry(key, rec.name);
 			if (not b.since) then
 				b.since = now;
-				b.mod = now;
+				if (not b.paused) then
+					b.mod = now;
+				end
+				-- After a logout the clock only restarts. That is not a change, so it must not
+				-- look newer than the record of an officer who stayed online and kept counting.
 			end
+			b.paused = nil;
 		end
 	end
+	local group;
 	for key, b in pairs(EkWaitList_Bench) do
 		if (b.since and not onList[key]) then
+			group = group or GroupKeys();
 			local sat = math.max(0, now - b.since);
 			b.total = (b.total or 0) + sat;
 			b.since = nil;
-			if (InMyGroup(b.name)) then
+			if (group[key]) then
 				b.owed = 0;
 				b.played = now;
 			else
@@ -181,6 +194,7 @@ function R.Pause()
 			b.owed = (b.owed or 0) + sat;
 			b.total = (b.total or 0) + sat;
 			b.since = nil;
+			b.paused = true;
 		end
 	end
 end
@@ -271,8 +285,9 @@ end
 
 function R.PostStatus()
 	-- Called from a button click.
-	if (not IsInGuild()) then
-		EkWaitList_Print("You are not in a guild.");
+	local problem = EkWaitList_ChatProblem("guild");
+	if (problem) then
+		EkWaitList_Print(problem);
 		return;
 	end
 	EkWaitList_Compat.SendChatMessage(R.StatusLine(), "GUILD");
@@ -290,16 +305,22 @@ end
 -- ------
 function R.Command(command, rest)
 	if (command == "role") then
-		local name, word = string.match(rest or "", "^%s*(%S+)%s+(%S+)");
+		local name, word = string.match(rest or "", "^%s*(%S.-)%s+(%S+)%s*$");
 		local role = word and ROLE_WORDS[string.lower(word)];
 		if (not name or not role) then
 			EkWaitList_Print("Usage: /ekwl role <name> <tank|heal|dps|any>");
 			return true;
 		end
-		local key = R.Key(EkWaitList_NormalizeName(name));
-		local b = Entry(key, EkWaitList_NormalizeName(name));
+		local found;
+		name, found = EkWaitList_Names.Resolve(name, nil, true);
+		if (found) then
+			EkWaitList_Print(EkWaitList_Names.Ambiguous(name, found));
+			return true;
+		end
+		local b = Entry(R.Key(name), name);
 		b.role = (role ~= "ANY") and role or nil;
 		b.mod = Now();
+		EkWaitList_Sync.RequestSend();
 		EkWaitList_Print(string.format("%s: role set to %s.", b.name, ROLE_LABEL[role]));
 		R.UpdatePanel();
 		return true;
@@ -449,6 +470,7 @@ ticker:SetScript("OnEvent", function(self, event)
 		return;
 	end
 	if (event == "PLAYER_LOGIN") then
+		EkWaitList_Names.Login();
 		R.CreatePanel();
 	end
 	R.Reconcile();

@@ -82,7 +82,7 @@ The **Next up** panel beside the window ranks the list by:
 
 1. the role the raid is short of (from assigned raid roles and your targets),
 2. owed bench time, longest first,
-3. attendance % (EkImport / EkRaidAttend data, when installed),
+3. attendance % (only with the old EkImport add-on; otherwise everyone is 0),
 4. wait list position.
 
 Click **Invite** to invite the top name, or **Post status to guild** to post a
@@ -105,6 +105,49 @@ for 14 days so a removal isn't undone by an officer who was offline. Nothing
 is sent during chat lockdown (instance encounters). `/ekwl sync` shows the
 status, `/ekwl sync on|off` turns sharing on or off, and `/ekwl sync now`
 sends your list immediately. The **Next up** panel shows the sharing status.
+
+### Cross-realm guilds (retail) and surnames (Forever)
+
+The two games name characters differently, and EKWaitlist2027 follows each:
+
+| | Retail (Midnight) | World of Warcraft: Forever |
+|---|---|---|
+| A character is | `Bob`, or `Bob-Area52` when on another realm | `Bob Smith` (no realms; first names repeat) |
+| Short name typed | your realm first, else the only guild member called Bob | the only guild member with that first name |
+| Several match | you are asked for the full name | you are asked for the full name |
+
+- Officers on different realms see the same people: names are sent complete.
+- A main name in a guild note (`[Bob]`) is looked up on the alt's realm first,
+  then across the guild. On Forever write `[Bob Smith]` if two Bobs are in the guild.
+- Saved lists stay correct when you log in to a character on another realm.
+- **One list per guild.** Saved data is account-wide, so the list and bench
+  history are put away when you log in to a character in another guild and
+  brought back when you return. A list is never sent to the wrong guild.
+- Officers must all update to 12.1.8: it does not share lists with 12.1.7,
+  which did not send realms.
+
+## Commands
+
+`/ekwl` and `/ekwaitlist` are the same. Every command below is run by the
+tests in `tests/`.
+
+| Command | What it does |
+|---|---|
+| `/ekwl` | Open or close the window |
+| `/ekwl add` | Open the add-a-player window |
+| `/ekwl add <name>` | Add a player |
+| `/ekwl remove <name>` | Remove a player |
+| `/ekwl who [channel]` (also `ann`, `announce`) | Announce the list: guild, officer, party, raid, say, yell, reply, or a channel name or number; guild if omitted |
+| `/ekwl bench` | Bench ranking |
+| `/ekwl role <name> <tank/heal/dps/any>` | Set a player's role |
+| `/ekwl need <tanks> <healers>` | Raid role targets |
+| `/ekwl sync [on/off/now]` | Officer sharing status, on, off, send now |
+| `/ekwl minimap`, `/ekwl autoopen` | Show or hide the button; open at login |
+| `/ekwl reset`, `/ekwl rui` | Reset the window position; reload the UI |
+| `/ekwl help` (also `?`) | List the commands |
+
+Whispered to you by players, once turned on in the options (off by default):
+`wl` (help), `wl who`, `wl add [name]`, `wl main`, `wl remove`, `wl status [text]`.
 
 ## Fixes
 
@@ -151,6 +194,12 @@ Checked without the game: Lua syntax and lint (luacheck) on every file and
 every XML script, the XML structure, the class list on retail and Forever,
 and the shared list (two simulated officers, merges, non-officer senders).
 
+Run `lua5.1 tests/run.lua` for the automated tests. They load the real add-on
+files into emulated retail and Forever clients and cover names, several
+officers on different realms, bench fairness, every command and every list
+button. They show the logic is right given how the clients are documented to
+behave; they are not the clients themselves.
+
 Seen working in game (retail): the add-on loads and its window shows.
 
 Not yet tested in game:
@@ -161,10 +210,18 @@ Not yet tested in game:
 - inviting, /who lookups and announcements,
 - the Next up panel, bench clocks, Invite and Post status to guild,
 - sharing between two officers in a real guild,
-- anything on World of Warcraft: Forever beyond loading.
+- anything on World of Warcraft: Forever beyond loading. Check first: inviting
+  and whispering a "First Surname" name, and `/ekwl role First Surname tank`,
+- sending the list to one player.
 
 ## Changelog
 
+- **12.1.8** (2026-12-27): cross-realm guilds on retail and surnames on
+  Forever; one list per guild; bench time is no longer lost when an officer
+  logs in, and playing clears it for every officer; role changes are shared;
+  announcements say why they can't be sent (encounter, not in a raid, rank);
+  sending the list to a player uses addon messages instead of chat whispers;
+  removed the EkCheck hooks and other unused code; automated tests.
 - **12.1.7** (2026-12-24): renamed to EKWaitlist2027 with a release zip;
   fair bench rotation and Next up panel; shared officer list; movable window
   keeps its position; minimap button, opening at login and EK icon; checkbox
@@ -205,20 +262,15 @@ notes to allow people to whisper from either their main or alternate
 characters, and remove the correct player from the wait list when they
 join a party/raid.
 
-The addon allows you to send (via whispers) a copy of the wait list data
+The addon allows you to send a copy of the wait list data
 to someone else that also has EkWaitList installed. The main purpose for
 this is to provide a way for the wait list to be given to someone else
 when the person currently in charge of the wait list has to leave.
 
 The only person that has to have the addon installed is the person in
-charge of the wait list. EkWaitList does not use a communcations
-channel, nor does it track whether a player is online/offline or what
+charge of the wait list (officers who share the list each need it). It
+does not track whether a player is online/offline or what
 zone they are in.
-
-If you have the EkRaidAttend addon installed, then EkWaitList can
-provide the names of the people on the wait list to EkRaidAttend so that
-it can record their names in attendance lists. EkRaidAttend is not
-required to run EkWaitList.
 
 NOTE: The game does not save any addon information until you logout or
 reload your user interface. This is the case for every addon that you

@@ -119,6 +119,11 @@ EkWaitList_TEXT_Msg_Window_Reset = "The window location has been reset.";
 EkWaitList_TEXT_Msg_Who_NoKeywordSpecified = "No keyword, channel name, or channel number was specified.";
 EkWaitList_TEXT_Msg_Who_InvalidChannel = "Invalid or unjoined chat channel";
 EkWaitList_TEXT_Msg_Who_NoLastWhisper = "You currently have no one to reply to.";
+EkWaitList_TEXT_Msg_Chat_Locked = "Add-ons can't send chat during an encounter. Try again when it ends.";
+EkWaitList_TEXT_Msg_Chat_NoGuild = "You are not in a guild.";
+EkWaitList_TEXT_Msg_Chat_NoOfficer = "Your guild rank can't speak in officer chat.";
+EkWaitList_TEXT_Msg_Chat_NoRaid = "You are not in a raid.";
+EkWaitList_TEXT_Msg_Chat_NoParty = "You are not in a party.";
 
 -- -----
 -- Whisper related messages
@@ -415,7 +420,8 @@ EkWaitList_TEXT_List_EditBox_NotInGuild = "Not in the guild";
 -- -----
 -- Messages related to sending wait list to another player.
 -- -----
-EkWaitList_TEXT_Msg_Send_WaitList_To = "Sending wait list to %s.";
+EkWaitList_TEXT_Msg_Send_WaitList_To = "Sending wait list to %s. They need EKWaitlist2027 12.1.8 or newer.";
+EkWaitList_TEXT_Msg_Send_WaitList_Received = "%s has received your wait list.";
 
 -- -----
 -- Messages related to removing a player from the wait list.
@@ -492,6 +498,7 @@ EkWaitList_TEXT_EditWindow_Valid_Required = "This name is required";
 EkWaitList_TEXT_EditWindow_Valid_Contains_Space = "Name contains a space";
 EkWaitList_TEXT_EditWindow_Valid_Same_As_Name1 = "This is the same as name 1";
 EkWaitList_TEXT_EditWindow_Valid_Same_As_Name2 = "This is the same as name 2";
+EkWaitList_TEXT_EditWindow_Valid_Full_Name = "Several match: use the full name";
 EkWaitList_TEXT_EditWindow_Valid_Not_In_Guild = "Not in the guild";
 EkWaitList_TEXT_EditWindow_Valid_Name_On_WaitList = "%s is on the list";
 EkWaitList_TEXT_EditWindow_Valid_Name_In_Raid = "%s is in the raid";
@@ -558,11 +565,6 @@ EkWaitList_TEXT_Waitlist_Rank_Column_Button_Tooltip2 = "Click on this button to 
 
 -- Text for a line in the player's tooltip that shows their attendance percentage.
 EkWaitList_TEXT_Player_Tooltip_Attendance = "Attendance:";
-
--- -----
--- EkCheck column headling.
--- -----
-EkWaitList_TEXT_EkCheck_Version = "Version";
 
 -- -----
 -- Key bindings
