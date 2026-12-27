@@ -73,14 +73,6 @@ from the committed files with `git archive`. The zip holds one top folder,
 [latest release](https://github.com/RadukIRL/EKWaitlist2027/releases/latest).
 The title bar of the window shows the version.
 
-**Before you start**
-
-- Update everyone who shares attendance: 12.1.9 does not share it with older versions.
-  The wait list itself is shared with 12.1.8, but not with 12.1.7.
-- With the game closed, back up
-  `WTF\Account\<ACCOUNT>\SavedVariables\EKWaitlist2027.lua`.
-- Type `/console scriptErrors 1` so that errors show on screen.
-
 **What to try**
 
 | # | Who | Do this | Expect |
