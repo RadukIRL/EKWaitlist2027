@@ -78,15 +78,25 @@ function M.NewClient(o)
 	env.UnitGroupRolesAssigned = function() return "NONE"; end
 	env.GetNormalizedRealmName = function() return o.realm or ""; end
 	env.GetRealmName = env.GetNormalizedRealmName;
-	env.IsInGroup = function(cat) return cat == nil and #c.group > 0; end
+	env.IsInGroup = function(cat) return (cat == nil or c.matchmade or false) and #c.group > 0; end
 	env.GetChannelName = function(n) return n == "bench" and 5 or 0; end
+	env.GetInstanceInfo = function() return "Somewhere", c.instance or "none"; end
+	env.C_DateAndTime = { GetCurrentCalendarTime = function() local d = os.date("!*t", M.clock + (c.o.tz or 0));
+		return { year = d.year, month = d.month, monthDay = d.day, hour = d.hour }; end };
+	env.InCombatLockdown = function() return c.combat; end
+	env.GetAverageItemLevel = function() return 1, c.ilvl and c.ilvl[o.player] or 0; end
+	env.UnitIsUnit = function(a, b) return env.UnitGUID(a) == env.UnitGUID(b); end
+	env.UnitIsConnected = function() return true; end; env.CanInspect = function(u) return not (c.far and c.far[env.UnitGUID(u)]); end
+	env.UnitGUID = function(u) if (u == "player") then return o.player; end return c.group[tonumber(u:match("%d+$"))]; end
+	env.NotifyInspect = function(u) c.inspects = (c.inspects or 0) + 1; c.inspected = env.UnitGUID(u); end; env.ClearInspectPlayer = function() end
+	env.C_PaperDollInfo = { GetInspectItemLevel = function(u) assert(env.UnitGUID(u) == c.inspected); return c.ilvl and c.ilvl[c.inspected] or 0; end };
 	env.IsInRaid = function() return #c.group > 0; end
 	env.GetNumGroupMembers = function() return #c.group; end; env.GetNumSubgroupMembers = function() return 0; end
 	env.IsInGuild = function() return o.roster ~= nil; end
 	env.UnitFactionGroup = function() return "Horde"; end
 	env.GetGuildInfo = function() return o.guild or "Eternal Keggers", "Officer", o.rank or 1; end
 	env.GetNumGuildMembers = function() return #o.roster; end
-	env.GetGuildRosterInfo = function(i) local r = o.roster[i]; return r[1], "Rank", r[2], 80, r[4] or "Mage", "", r[3] or "", "", true, ""; end
+	env.GetGuildRosterInfo = function(i) local r = o.roster[i]; return r[1], "Rank", r[2], 80, r[4] or "Mage", "", r[3] or "", "", not (c.offline and c.offline[r[1]]), ""; end
 	env.GuildControlGetNumRanks = function() return 5; end
 	env.C_GuildInfo = { GuildRoster = function() end, SetGuildRosterShowOffline = function() end,
 		GetGuildRosterShowOffline = function() return true; end,
@@ -115,7 +125,7 @@ function M.NewClient(o)
 		for _, w in ipairs(self.frames) do if (w.events[e]) then w.scripts.OnEvent(w, e, ...); end end
 		env.EkWaitList_OnEvent(self.main, e, ...);
 	end
-	function c:tick() for _, w in ipairs(self.frames) do if (w.scripts.OnUpdate) then w.scripts.OnUpdate(w, 1); end end env.EkWaitList_OnUpdate(self.main, 1); end
+	function c:tick() if (self.inspected) then self:fire("INSPECT_READY", self.inspected); self.inspected = nil; end for _, w in ipairs(self.frames) do if (w.scripts.OnUpdate) then w.scripts.OnUpdate(w, 1); end end env.EkWaitList_OnUpdate(self.main, 1); end
 	function c:slash(m) env.SlashCmdList.ekwaitlist(m); end
 	function c:names() local t = {}; for _, r in ipairs(env.EkWaitList_WaitList) do t[#t + 1] = r.name; end table.sort(t); return table.concat(t, "|"); end
 	function c:save()
@@ -135,10 +145,16 @@ function M.run(n, ...)
 		for _, c in ipairs(cs) do c:tick(); end
 		local net = M.net; M.net = {};
 		for _, m in ipairs(net) do for _, c in ipairs(cs) do
+			local from = m.from.o;
 			if (m[3] == "WHISPER") then
-				if (c.o.player == m[4] or c.o.player == m[4] .. "-" .. (m.from.o.realm or "")) then c:fire("CHAT_MSG_ADDON", m[1], m[2], "WHISPER", m.from.o.player); end
-			elseif ((c.o.club or "100") == (m.from.o.club or "100")) then
-				c:fire("CHAT_MSG_ADDON", m[1], m[2], "GUILD", M.senderName and M.senderName(m.from) or m.from.o.player);
+				-- Real servers deliver addon whispers only within a realm (or connected ones).
+				if ((from.forever or c.o.realm == from.realm) and (c.o.player == m[4] or c.o.player == m[4] .. "-" .. (from.realm or ""))) then
+					c:fire("CHAT_MSG_ADDON", m[1], m[2], "WHISPER", from.player);
+				end
+			elseif (m[3] == "RAID") then
+				for _, n in ipairs(m.from.group) do if (n == c.o.player) then c:fire("CHAT_MSG_ADDON", m[1], m[2], "RAID", from.player); end end
+			elseif (from.roster and c.o.roster and (c.o.club or "100") == (from.club or "100") and (m[3] == "GUILD" or (from.rank or 1) <= 2 and (c.o.rank or 1) <= 2)) then
+				c:fire("CHAT_MSG_ADDON", m[1], m[2], m[3], M.senderName and M.senderName(m.from) or from.player);
 			end
 		end end
 	end

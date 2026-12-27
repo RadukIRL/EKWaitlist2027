@@ -36,6 +36,9 @@
 ## SavedVariables: EkWaitList_RoleTargets
 ## SavedVariables: EkWaitList_SyncEnabled
 ## SavedVariables: EkWaitList_SyncData
+## SavedVariables: EkWaitList_Attendance
+## SavedVariables: EkWaitList_AttendRules
+## SavedVariables: EkWaitList_AttendSync
 ## SavedVariables: EkWaitList_HomeRealm
 ## SavedVariables: EkWaitList_GuildOwner
 ## SavedVariables: EkWaitList_GuildStash

@@ -204,7 +204,7 @@ end
 -- ------
 -- Saved data
 -- ------
-function N.RebaseStore(list, bench, sync, from)
+function N.RebaseStore(list, bench, sync, attend, from)
 	-- Rewrite short names from realm 'from' relative to the current realm.
 	local function Fix(name)
 		if (not name or name == "") then
@@ -231,6 +231,15 @@ function N.RebaseStore(list, bench, sync, from)
 		e.alt = Fix(e.alt);
 	end
 	Rekey(sync and sync.entries or {});
+	for _, rec in pairs(attend or {}) do
+		for _, field in ipairs({ "m", "il", "it", "n" }) do
+			local out = {};
+			for key, value in pairs(rec[field] or {}) do
+				out[string.lower(Fix(key))] = (field == "n") and Fix(value) or value;
+			end
+			rec[field] = out;
+		end
+	end
 end
 
 function N.Login()
@@ -242,9 +251,9 @@ function N.Login()
 	local from = EkWaitList_HomeRealm;
 	EkWaitList_HomeRealm = own;
 	if (from) then
-		N.RebaseStore(EkWaitList_WaitList, EkWaitList_Bench, EkWaitList_SyncData, from);
+		N.RebaseStore(EkWaitList_WaitList, EkWaitList_Bench, EkWaitList_SyncData, EkWaitList_Attendance, from);
 		for _, s in ipairs(EkWaitList_GuildStash or {}) do
-			N.RebaseStore(s.list, s.bench, s.sync, from);
+			N.RebaseStore(s.list, s.bench, s.sync, s.attend, from);
 		end
 		if ((EkWaitList_SendWaitListTo or "") ~= "") then
 			EkWaitList_SendWaitListTo = EkWaitList_NormalizeName(EkWaitList_SendWaitListTo, from);

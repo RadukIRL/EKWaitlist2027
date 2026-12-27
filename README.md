@@ -82,17 +82,70 @@ The **Next up** panel beside the window ranks the list by:
 
 1. the role the raid is short of (from assigned raid roles and your targets),
 2. owed bench time, longest first,
-3. attendance % (only with the old EkImport add-on; otherwise everyone is 0),
+3. attendance %, between players whose bench time is close (15 minutes),
 4. wait list position.
 
-Click **Invite** to invite the top name, or **Post status to guild** to post a
-line such as `Waitlist: 4 waiting, need healer`. Both need a click, as Blizzard
+Click **Invite** to invite the top name, or **Post status** to post a
+line such as `Waitlist: 4 waiting, need healer` to guild chat (raid or
+party chat if you have no guild). Both need a click, as Blizzard
 requires.
 
 Roles come from `/ekwl role <name> <tank|heal|dps|any>`, from a role word in
 the player's comment (for example "heal"), or from the class (hunters, mages,
 rogues and warlocks are dps). Set raid targets with `/ekwl need <tanks>
 <healers>` (default 2 and 4). `/ekwl bench` prints the full ranking.
+
+### Attendance, recruits and item level
+
+Raid nights are recorded by themselves. A player is present after 15 minutes in
+the raid or on the wait list, in any mix, so sitting on the bench counts as
+showing up. Attendance is nights present out of nights raided since the
+player's first night, over the last 60 days. Alts count for their main.
+
+- `/ekwl attendance` lists everyone; `/ekwl attendance <name>` shows a player
+  night by night. The player tooltip and the **Att.%** column show it too.
+- **Recruits:** `/ekwl attendance track <name>` tracks someone who is not in the
+  guild. Their history stays when they join.
+- **No guild needed:** `/ekwl attendance set members everyone` tracks whoever
+  raids with you.
+- **Item level:** each main's equipped item level is read once at the start of
+  each night, so you can see it grow (`item level 610 -> 625`). The add-on
+  inspects raid members in range, out of combat. Add-ons have no internet
+  access, so it cannot be read from the web Armory. It does not affect the
+  bench order.
+
+Every rule can be changed with `/ekwl attendance set <rule> <value>`, and put
+back with `default`. Numbers can be `off`, which removes the rule.
+
+| Rule | Default | Meaning |
+|---|---|---|
+| `record` | on | Record raid nights |
+| `members` | guild | Track the guild and tracked recruits, or `everyone` who raids with you |
+| `guildshare` | 50 | % of the raid that must be guild members (only with `members guild`) |
+| `place` | raid | Only inside raid instances, or `anywhere` |
+| `matchmade` | off | Count Raid Finder and other matchmade groups |
+| `minutes` | 15 | Minutes needed to be present |
+| `bench` | on | Wait list time counts |
+| `online` | on | Guild members on the wait list must be online (this can't be seen for others) |
+| `days` | 60 | How far back nights count |
+| `nights` | 3 | Fewest nights to measure against, so one night isn't 100% |
+| `newcomers` | on | Count from a player's first night instead of all nights |
+| `reset` | 6 | Hour, realm time, at which a new night starts |
+| `ties` | 15 | Attendance decides the bench order within this many minutes of bench time; `off` = bench time only |
+| `itemlevel` | on | Read item levels |
+
+**Sync attendance** with others who have this version:
+
+- `/ekwl sync attendance officers` (default): with guild officers.
+- `/ekwl sync attendance guild`: with everyone in the guild who chose this too.
+- `/ekwl sync attendance <player>`: once, with any player, in the guild or not.
+  They are asked, and nothing is exchanged until they accept. A player on an
+  unconnected realm must be in your raid or guild.
+- `/ekwl sync attendance off`: keep it to yourself.
+
+The first two are for guilds and run by themselves. The button on the **Next
+up** panel switches them. Nothing is counted twice: each player keeps the most
+minutes anyone saw. Rules and skipped nights follow the guild's officers.
 
 ### Shared officer list
 
@@ -123,6 +176,7 @@ The two games name characters differently, and EKWaitlist2027 follows each:
 - **One list per guild.** Saved data is account-wide, so the list and bench
   history are put away when you log in to a character in another guild and
   brought back when you return. A list is never sent to the wrong guild.
+  A character without a guild uses the list you used last.
 - Officers must all update to 12.1.8: it does not share lists with 12.1.7,
   which did not send realms.
 
@@ -139,6 +193,12 @@ tests in `tests/`.
 | `/ekwl remove <name>` | Remove a player |
 | `/ekwl who [channel]` (also `ann`, `announce`) | Announce the list: guild, officer, party, raid, say, yell, reply, or a channel name or number; guild if omitted |
 | `/ekwl bench` | Bench ranking |
+| `/ekwl attendance [name]` (also `att`) | Attendance and item level of everyone, or one player |
+| `/ekwl attendance track <name>` | Track a recruit outside the guild |
+| `/ekwl attendance add <name>` | Credit a player for tonight |
+| `/ekwl attendance skip` | Don't count tonight (again: count it) |
+| `/ekwl attendance rules`, `set <rule> <value/off/default>` | Show or change the rules; `set default` resets all |
+| `/ekwl sync attendance <officers/guild/off/player>` | Sync attendance |
 | `/ekwl role <name> <tank/heal/dps/any>` | Set a player's role |
 | `/ekwl need <tanks> <healers>` | Raid role targets |
 | `/ekwl sync [on/off/now]` | Officer sharing status, on, off, send now |
@@ -208,7 +268,8 @@ Not yet tested in game:
 - turning options off, and the movable window keeping its position,
 - whisper commands, hiding them from chat, and behavior in chat lockdown,
 - inviting, /who lookups and announcements,
-- the Next up panel, bench clocks, Invite and Post status to guild,
+- the Next up panel, bench clocks, Invite and Post status,
+- recording a raid night, reading item levels by inspecting, and syncing attendance,
 - sharing between two officers in a real guild,
 - anything on World of Warcraft: Forever beyond loading. Check first: inviting
   and whispering a "First Surname" name, and `/ekwl role First Surname tank`,
@@ -221,7 +282,9 @@ Not yet tested in game:
   logs in, and playing clears it for every officer; role changes are shared;
   announcements say why they can't be sent (encounter, not in a raid, rank);
   sending the list to a player uses addon messages instead of chat whispers;
-  removed the EkCheck hooks and other unused code; automated tests.
+  removed the EkCheck hooks and other unused code; automated tests;
+  attendance and item level tracking built in (replaces EkImport), with rules
+  you can change, recruits, use without a guild, and Sync attendance.
 - **12.1.7** (2026-12-24): renamed to EKWaitlist2027 with a release zip;
   fair bench rotation and Next up panel; shared officer list; movable window
   keeps its position; minimap button, opening at login and EK icon; checkbox

@@ -27,6 +27,11 @@
 --    /ekwl sync        show sync status
 --    /ekwl sync on|off turn sharing on or off
 --    /ekwl sync now    send the full list to the other officers
+--    /ekwl sync attendance ...   see Attendance.lua, which uses this file to send
+--
+--  Messages to one player: addon whispers only reach your own and connected
+--  realms, so other players are reached over the raid or guild channel, with
+--  their name in front; every other client ignores those.
 --
 --]]
 
@@ -37,7 +42,7 @@ EkWaitList_Sync = {};
 local Y = EkWaitList_Sync;
 
 EkWaitList_GuildOwner = nil; -- Saved: { club, name } of the guild the current list belongs to.
-EkWaitList_GuildStash = {};  -- Saved: { owner, list, bench, sync } for each other guild.
+EkWaitList_GuildStash = {};  -- Saved: { owner, list, bench, sync, attend, rules } for each other guild.
 
 local Names = EkWaitList_Names;
 local IsSecret = EkWaitList_Compat.IsSecret;
@@ -117,6 +122,7 @@ function Y.CheckGuild()
 		EkWaitList_Rotation.Pause();
 		table.insert(EkWaitList_GuildStash, {
 			owner = owner, list = EkWaitList_WaitList, bench = EkWaitList_Bench, sync = EkWaitList_SyncData,
+			attend = EkWaitList_Attendance, rules = EkWaitList_AttendRules,
 		});
 		local new = {};
 		for i, s in ipairs(EkWaitList_GuildStash) do
@@ -126,6 +132,8 @@ function Y.CheckGuild()
 			end
 		end
 		EkWaitList_WaitList, EkWaitList_Bench, EkWaitList_SyncData = new.list or {}, new.bench or {}, new.sync;
+		EkWaitList_Attendance, EkWaitList_AttendRules = new.attend or {}, new.rules or {};
+		EkWaitList_Attend.Changed();
 		wipe(inbound);
 		wipe(queue);
 		pendingSend = nil;
@@ -367,24 +375,62 @@ end
 -- ------
 -- Sending (throttled: a burst of 8, then 1 message a second)
 -- ------
-local function CanSend(channel)
+local function CanSend(channel, attend)
 	if (EkWaitList_Compat.ChatLocked()) then
 		return false;
 	end
 	-- A list sent to one player does not depend on guild sharing.
-	return channel == "WHISPER" or (EkWaitList_SyncEnabled == 1 and Y.CheckGuild());
+	if (channel == "GUILD" or channel == "OFFICER") then
+		if (attend) then
+			return EkWaitList_AttendSync ~= "off" and Y.CheckGuild();
+		end
+		return EkWaitList_SyncEnabled == 1 and Y.CheckGuild();
+	end
+	return true;
 end
 
-local function Queue(msg, channel, target)
-	table.insert(queue, { msg = msg, channel = channel or "GUILD", target = target });
+local function InMyGroup(name)
+	local raid = IsInRaid();
+	for i = 1, (raid and GetNumGroupMembers() or GetNumSubgroupMembers()) do
+		if (Names.UnitName((raid and "raid" or "party") .. i) == name) then
+			return true;
+		end
+	end
+	return false;
 end
 
-local function SendChunks(kind, payload, channel, target)
+local function Queue(msg, target, channel, attend)
+	-- target: a player, or nil for everyone on the channel (default GUILD).
+	local private;
+	if (target) then
+		channel = "WHISPER";
+		if (string.find(target, "-", 1, true)) then
+			-- Another realm.
+			if (InMyGroup(target)) then
+				channel = "RAID";  -- the game uses the party channel in a party
+			elseif (EkWaitList_IsNameInGuild(target) > 0) then
+				channel = "GUILD";
+			end
+		end
+		if (channel ~= "WHISPER") then
+			msg = "@" .. FS .. Names.ToWire(target) .. FS .. msg;
+			target, private = nil, true;
+		end
+	end
+	table.insert(queue, { msg = msg, channel = channel or "GUILD", target = target, attend = attend, private = private });
+end
+
+function Y.QueueSize()
+	return #queue;
+end
+
+local function SendChunks(kind, payload, target, channel, attend)
 	local id = tostring(Now()) .. tostring(math.random(100, 999));
 	-- Cut into chunks without splitting a UTF-8 character.
+	local size = CHUNK - (target and #Names.ToWire(target) + 3 or 0);
 	local chunks, pos = {}, 1;
 	while (pos <= #payload) do
-		local stop = math.min(#payload, pos + CHUNK - 1);
+		local stop = math.min(#payload, pos + size - 1);
 		while (stop < #payload and stop > pos) do
 			local nextByte = string.byte(payload, stop + 1);
 			if (nextByte < 128 or nextByte >= 192) then
@@ -400,7 +446,7 @@ local function SendChunks(kind, payload, channel, target)
 	end
 	local total = #chunks;
 	for i = 1, total do
-		Queue(kind .. FS .. id .. FS .. i .. FS .. total .. FS .. chunks[i], channel, target);
+		Queue(kind .. FS .. id .. FS .. i .. FS .. total .. FS .. chunks[i], target, channel, attend);
 	end
 end
 
@@ -413,6 +459,21 @@ function Y.Broadcast()
 	SendChunks("S", Serialize());
 	lastSent = Now();
 	status = "Sharing: sent list at " .. date("%H:%M");
+end
+
+function Y.SendAttend(kind, payload, target)
+	-- Send attendance data to one player, or to the guild as set by the user.
+	-- Returns true if it was queued.
+	if (target) then
+		SendChunks(kind, payload, target, nil, true);
+		return true;
+	end
+	local mode = EkWaitList_AttendSync;
+	if (mode == "off" or not Y.CheckGuild() or (mode == "officers" and not Y.IAmOfficer())) then
+		return false;
+	end
+	SendChunks(kind, payload, nil, mode == "guild" and "GUILD" or "OFFICER", true);
+	return true;
 end
 
 function Y.RequestSend()
@@ -443,7 +504,7 @@ function Y.SendList(target)
 			Clean(rec.comment), tostring(rec.local_time or 0), tostring(rec.pos or i),
 		}, FS);
 	end
-	SendChunks("L", table.concat(parts, RS), "WHISPER", target);
+	SendChunks("L", table.concat(parts, RS), target);
 end
 
 local function ReceiveList(payload, sender)
@@ -464,7 +525,7 @@ local function ReceiveList(payload, sender)
 			table.insert(list, rec);
 		end
 	end
-	Queue("A", "WHISPER", sender);
+	Queue("A", sender);
 	if (#list > 0) then
 		EkWaitList_SentList_WaitList, EkWaitList_SentList_From = list, sender;
 		EkWaitList_ShowPrompts[EkWaitList_PROMPT_WAITLIST_SENT] = 1;
@@ -477,7 +538,22 @@ local function Receive(text, channel, sender)
 		return;
 	end
 	local f = Split(text, FS);
+	if (f[1] == "@") then
+		-- For one player only. Treated like a whisper from here on.
+		if (not f[3] or EkWaitList_NormalizeName(f[2]) ~= Me()) then
+			return;
+		end
+		table.remove(f, 1);
+		table.remove(f, 1);
+		channel = "WHISPER";
+	elseif (channel ~= "WHISPER" and channel ~= "GUILD" and channel ~= "OFFICER") then
+		return;
+	end
 	local kind = f[1];
+	local list = (kind == "H" or kind == "S");
+	if (list and (channel ~= "GUILD" or EkWaitList_SyncEnabled ~= 1)) then
+		return;
+	end
 	if (kind == "H") then
 		-- Another officer came online: send them our list if we have one.
 		if (Y.IAmOfficer() and next(Data().entries) and (Now() - lastSent) > 30) then
@@ -489,10 +565,12 @@ local function Receive(text, channel, sender)
 		EkWaitList_Print(string.format(EkWaitList_TEXT_Msg_Send_WaitList_Received, sender));
 		return;
 	end
-	if (#f < 5 or kind ~= (channel == "WHISPER" and "L" or "S")) then
+	-- S: shared list, L: list for one player, D / T / R: attendance digest, night, rules.
+	local attend = (kind == "D" or kind == "T" or kind == "R");
+	if (#f < 5 or not (list or attend or (kind == "L" and channel == "WHISPER"))) then
 		return;
 	end
-	if (kind == "S" and not Y.SenderIsOfficer(sender)) then
+	if (list and not Y.SenderIsOfficer(sender)) then
 		return;  -- Only officers may change the shared list.
 	end
 	local id, seq, total = f[2], tonumber(f[3]), tonumber(f[4]);
@@ -515,6 +593,9 @@ local function Receive(text, channel, sender)
 		inbound[k] = nil;
 		if (kind == "L") then
 			ReceiveList(table.concat(buf.parts), sender);
+			return;
+		elseif (attend) then
+			EkWaitList_Attend.Receive(kind, table.concat(buf.parts), sender, channel == "WHISPER");
 			return;
 		end
 		Y.CaptureLocal();  -- stamp our own unsent edits first so they can win
@@ -543,13 +624,24 @@ function Y.Command(command, rest)
 	if (command ~= "sync") then
 		return false;
 	end
-	local arg = string.lower(string.match(rest or "", "^%s*(%S*)") or "");
+	local arg, more = string.match(rest or "", "^%s*(%S*)(.*)$");
+	arg = string.lower(arg);
+	if (arg == "attendance" or arg == "att") then
+		EkWaitList_Attend.SyncCommand(more);
+		return true;
+	end
 	if (arg == "on") then
 		EkWaitList_SyncEnabled = 1;
-		Queue("H");
+		if (IsInGuild()) then
+			Queue("H");
+		end
 	elseif (arg == "off") then
 		EkWaitList_SyncEnabled = 0;
-		wipe(queue);  -- so that unsent guild messages don't hold up lists sent to one player
+		for i = #queue, 1, -1 do
+			if (queue[i].channel == "GUILD" and not queue[i].attend and not queue[i].private) then
+				table.remove(queue, i);
+			end
+		end
 	elseif (arg == "now") then
 		if (Y.CheckGuild()) then
 			Y.CaptureLocal();
@@ -581,7 +673,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
 			return;
 		end
 		if (prefix == PREFIX and EkWaitList_VarsLoaded
-			and (channel == "WHISPER" or (channel == "GUILD" and EkWaitList_SyncEnabled == 1 and Y.CheckGuild()))
+			and ((channel ~= "GUILD" and channel ~= "OFFICER") or Y.CheckGuild())
 			and type(text) == "string" and type(sender) == "string") then
 			Receive(text, channel, sender);
 		end
@@ -601,9 +693,12 @@ frame:SetScript("OnUpdate", function(self, elapsed)
 
 	budget = math.min(8, budget + step);
 
-	if (self.hello and t >= self.hello and CanSend()) then
+	if (self.hello and t >= self.hello and not EkWaitList_Compat.ChatLocked() and Y.CheckGuild()) then
 		self.hello = nil;
-		Queue("H");
+		if (EkWaitList_SyncEnabled == 1) then
+			Queue("H");
+		end
+		EkWaitList_Attend.Hello();
 	end
 
 	-- Look for local edits every 3 seconds; send them 3 seconds later.
@@ -620,13 +715,23 @@ frame:SetScript("OnUpdate", function(self, elapsed)
 		end
 	end
 
-	if (pendingSend and t >= pendingSend and CanSend()) then
+	if (pendingSend and t >= pendingSend and CanSend("GUILD")) then
 		pendingSend = nil;
 		Y.Broadcast();
 	end
 
-	while (#queue > 0 and budget >= 1 and CanSend(queue[1].channel)) do
-		local m = table.remove(queue, 1);
+	while (budget >= 1) do
+		-- The first message that may go out now; one that can't must not hold up the rest.
+		local m;
+		for i = 1, #queue do
+			if (CanSend(queue[i].channel, queue[i].attend or queue[i].private)) then
+				m = table.remove(queue, i);
+				break;
+			end
+		end
+		if (not m) then
+			break;
+		end
 		local result = C_ChatInfo.SendAddonMessage(PREFIX, m.msg, m.channel, m.target);
 		if (result == 3 or result == 8 or result == 11) then  -- AddonMessageThrottle / ChannelThrottle / AddOnMessageLockdown: retry later
 			table.insert(queue, 1, m);

@@ -546,13 +546,10 @@ EkWaitList_TEXT_PromptWindow_Button_No = "No";
 -- Attendance percentages
 -- -----
 
--- Date/time the attendance data is as of.
-EkWaitList_TEXT_Msg_Attendance_As_Of = "Attendance percentage data as of\n";
-
 -- View button on the wait list window
 EkWaitList_TEXT_Waitlist_View_Button = "View";
 EkWaitList_TEXT_Waitlist_View_Button_Tooltip1 = "View data";
-EkWaitList_TEXT_Waitlist_View_Button_Tooltip2 = "View the attendance percentage data.";
+EkWaitList_TEXT_Waitlist_View_Button_Tooltip2 = "List everyone's raid attendance in the chat window.";
 
 -- Attendance percentage column title and tooltip.
 EkWaitList_TEXT_Waitlist_Percent_Column_Title = "Att.%";

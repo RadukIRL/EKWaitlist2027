@@ -126,9 +126,6 @@ EkWaitList_Who_Channels = {
 	{channel = "reply", keywords = EkWaitList_TEXT_Channel_Reply},
 };
 
--- Array containing 3-element arrays: [1]==Name, [2]==Attendance % (0-100), [3]==Position in % list (1-n).
-EkWaitList_PercentData = nil;
-
 -- The "unknown" class must be the first item in this array.
 -- Avoid changing the 'id' numbers. They are used when sending waitlist data between players.
 -- The 'type' values are the unlocalized class names (all uppercase) (do not change).
@@ -263,11 +260,6 @@ EkWaitList_ClassList_Init();
 --   WhoFrameEditBox
 --
 --
--- EkImport references:
---
---   EkImport_Get_Attendance1
---   EkImport_Get_ImportDate
---   EkImport_UIPercent
 -- ----------
 
 local MULTIBYTE_CHAR = "([\192-\255]?%a?[\128-\191]*)";
@@ -516,34 +508,6 @@ function EkWaitList_OnEvent(self, event, ...)
 
 			-- Initialize the wait list whisper commands.
 			EkWaitList_Whisper_WaitList_Config();
-
-			-- If EkImport addon is installed, then get the attendance percentage list.
-			if (EkImport_Get_Attendance1) then
-				EkWaitList_PercentData = EkImport_Get_Attendance1();
-				if (EkWaitList_PercentData) then
-					for j=1,#EkWaitList_PercentData do
-						EkWaitList_PercentData[j][1] = strlower_utf8(EkWaitList_PercentData[j][1]);
-						EkWaitList_PercentData[j][3] = j;  -- Remember position in the % list.
-					end
-					-- Sort attendance list by name
-					sort(EkWaitList_PercentData, function (a, b)
-										if (a[1] < b[1]) then
-											return true;
-										else
-											return false;
-										end
-									end);
-					if (EkImport_Get_ImportDate) then
-						local date1, date2 = EkImport_Get_ImportDate();
-						EkWaitList_WaitFrame_SubTitle:SetText(EkWaitList_TEXT_Msg_Attendance_As_Of .. date2);
-					end
-				end
-			end
-
-			if (not EkWaitList_PercentData) then
-				-- No attendance data, so default to showing guild rank instead (in the wait list frame).
-				EkWaitList_ShowRank = 1;
-			end
 
 			-- Initialize the wait list.
 			EkWaitList_WaitFrame_WaitList_Config();
@@ -852,6 +816,12 @@ function EkWaitList_Command(msg)
 		EkWaitList_Print2(EkWaitList_Slash1 .. " minimap -- Show/hide the minimap button.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " autoopen -- Turn opening the window at login on/off.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " bench -- Show the fair bench ranking.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance [name] -- Show raid attendance and item level.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance track <name> -- Track a recruit who is not in the guild.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance add <name> -- Credit a player for tonight.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance skip -- Don't count tonight (again to count it).");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance rules -- Show the rules; attendance set <rule> <value|off|default> changes one.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " sync attendance <officers|guild|off|player> -- Sync attendance.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " role <name> <tank|heal|dps|any> -- Set a player's role.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " need <tanks> <healers> -- Set the raid's role targets.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " sync [on|off|now] -- Share the wait list with other officers.");
@@ -923,6 +893,9 @@ function EkWaitList_Command(msg)
 
 	elseif (EkWaitList_Rotation and EkWaitList_Rotation.Command(command, rest)) then
 		-- role / need / bench (Rotation.lua)
+
+	elseif (EkWaitList_Attend.Command(command, rest)) then
+		-- attendance (Attendance.lua)
 
 	elseif (EkWaitList_Sync and EkWaitList_Sync.Command(command, rest)) then
 		-- sync (Sync.lua)
@@ -1438,10 +1411,6 @@ function EkWaitList_GetGuildInfo(offline)
 				rec["online"] = online;
 				rec["level"] = level;
 
-				rec["cpos"] = 0;
-				rec["cpercent"] = 0;
-				rec["mpos"] = 0;
-				rec["mpercent"] = 0;
 
 				main = nil;
 
@@ -1488,106 +1457,9 @@ function EkWaitList_GetGuildInfo(offline)
 							end
 						end)
 
-		if (EkWaitList_PercentData) then
-			EkWaitList_MergeAttend();
-		end
 	end
 
 	EkWaitList_SetGuildRosterShowOffline(oldOffline);
-end
-
-function EkWaitList_MergeAttend()
-	-- ----------------
-	-- Merge attendance data with guild main/alternate info.
-	--
-	-- Updates: EkWaitList_GuildInfo[]
-	-- ----------------
-	local attendData;
-	local numAttend;
-	local mainAttend, newAttend;
-	local guildData;
-
-	guildData = EkWaitList_GuildInfo;
-
-	-- Retrieve the list of names sorted by attendance.
-	-- [row][1] == name
-	-- [row][2] == attendance percentage
-	attendData = EkWaitList_PercentData;
-	numAttend = #attendData;
-
-	-- -----
-	-- Create table indexed by each player's main character's name.
-	-- Each entry will have the player's total attendance percentage
-	-- and the player's best position in the attendance list.
-	-- -----
-	mainAttend = {};
-	for i=1,numAttend do
-		local name, perc, posn, guildRec, rec, main;
-
-		name = attendData[i][1];
-		perc = attendData[i][2];
-		posn = attendData[i][3];
-		name = EkWaitList_NormalizeName(name);
-
-		-- Get name of main character for this player.
-		local pos = EkWaitList_IsNameInGuild(name);
-		if (pos == 0) then
-			-- Name is not in the guild.
-			rec = {};
-			rec["pos"] = posn;
-			rec["percent"] = perc;
-			mainAttend[name] = rec;
-		else
-			-- Name is in the guild.
-			guildRec = EkWaitList_GuildInfo[pos];
-
-			main = guildRec["main"];
-
-			-- Update main character's data
-			rec = mainAttend[main];
-			if (not rec) then
-				-- Create new entry in the table for this character.
-				rec = {};
-				rec["pos"] = posn;
-				rec["percent"] = perc;
-				mainAttend[main] = rec;
-			else
-				-- Accumulate percentages for this player's characters.
-				rec["percent"] = rec["percent"] + perc;
-				-- Keep track of the lowest (best) character's position in the attendance list.
-				if (posn < rec["pos"]) then
-					rec["pos"] = posn;
-				end
-			end
-
-			-- Update this character's data in the guild record.
-			guildRec["cpos"] = posn;
-			guildRec["cpercent"] = perc;
-		end
-	end
-
-	-- -----
-	-- Copy main characters' attendance percentages into the guild array.
-	-- -----
-	for i=1,#EkWaitList_GuildInfo do
-		local name, main, mainRec, guildRec;
-
-		guildRec = EkWaitList_GuildInfo[i];
-
-		-- Get main character's name.
-		main = guildRec["main"];
-
-		-- Get attendance info for the main character.
-		mainRec = mainAttend[main];
-
-		if (mainRec) then
-			guildRec["mpercent"] = mainRec["percent"];  -- total attendance percentage
-			guildRec["mpos"] = mainRec["pos"];   -- best position in attendance list
-		else
-			guildRec["mpercent"] = 0;
-			guildRec["mpos"] = #attendData + 1;
-		end
-	end
 end
 
 function EkWaitList_IsNameInGuild(player)
@@ -3021,14 +2893,8 @@ function EkWaitList_WaitFrame_OnShow()
 	msg = EkWaitList_WaitFrame_Message;
 	msg:SetTextColor(1, 1, 1);
 
-	if (EkWaitList_PercentData) then
-		EkWaitList_WaitFrame_ViewButton:Show();
-		EkWaitList_WaitFrame_ToggleButton:Show();
-	else
-		EkWaitList_WaitFrame_ViewButton:Hide();
-		EkWaitList_WaitFrame_ToggleButton:Hide();
-		EkWaitList_ShowRank = 1;
-	end
+	EkWaitList_WaitFrame_ViewButton:Show();
+	EkWaitList_WaitFrame_ToggleButton:Show();
 	EkWaitList_WaitFrame_ToggleTimeButton:Show();
 
 	EkWaitList_WaitFrame_WaitList_Config();
@@ -3056,28 +2922,7 @@ function EkWaitList_WaitFrame_LookupPercent(name)
 	-- ----------
 	-- Lookup attendance percentage for the specified name.
 	-- ----------
-	local percent;
-
-	percent = 0;
-	if (EkWaitList_PercentData) then
-		local pos = EkWaitList_IsNameInGuild(name);
-		if (pos > 0) then
-			local grec = EkWaitList_GuildInfo[pos];
-			percent = grec["mpercent"];
-		else
-			local attend, lower;
-			attend = EkWaitList_PercentData;
-			lower = strlower_utf8(name);
-			for j=1,#attend do
-				if (attend[j][1] == lower) then
-					percent = attend[j][2];
-					break;
-				end
-			end
-		end
-	end
-
-	return percent;
+	return (EkWaitList_Attend.Percent(name));
 end
 
 function EkWaitList_WaitFrame_ListInit()
@@ -3521,11 +3366,7 @@ function EkWaitList_WaitFrame_ListUpdate()
 					fs:SetText("--");
 				end
 			else
-				if (EkWaitList_PercentData) then
-					fs:SetText("" .. rec["percent"]);
-				else
-					fs:SetText(" ");
-				end
+				fs:SetText("" .. rec["percent"]);
 			end
 			fs:Show();
 
@@ -3730,9 +3571,7 @@ function EkWaitList_WaitFrame_Button_OnEnter(self)
 	        text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Rank .. "|r " .. grec["rankIndex"] .. ", " .. grec["rank"] .. "\n";
 	end
 
-	if (EkWaitList_PercentData) then
-	        text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Attendance .. "|r " .. rec["percent"] .. " %\n";
-	end
+	text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Attendance .. "|r " .. EkWaitList_Attend.Summary(rec["name"]) .. "\n";
 
         text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Position .. "|r " .. rec["pos"] .. "\n";
         text = text .. "\n";
@@ -3792,9 +3631,7 @@ function EkWaitList_WaitFrame_ViewButton_OnClick()
 	-- ----------
 	EkWaitList_GuildRoster();
 
-	if (EkImport_UIPercent) then
-		EkImport_UIPercent(2);  -- 2==Toggle the window
-	end
+	EkWaitList_Attend.PrintAll();
 end
 
 function EkWaitList_WaitFrame_ViewButton_OnEnter(self)
