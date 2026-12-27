@@ -5,7 +5,8 @@ This repository contains two kinds of material with different licensing.
 
 1. The 2026 retail Midnight + World of Warcraft: Forever port
    ------------------------------------------------------------
-   Compat.lua, MinimapButton.lua, Rotation.lua, Sync.lua, Media/EK.tga, .luacheckrc, and the 2026 modifications to EkWaitList.lua,
+   Compat.lua, MinimapButton.lua, Rotation.lua, Sync.lua, Names.lua,
+   Attendance.lua, tests/, tools/, Media/EK.tga, .luacheckrc, and the 2026 modifications to EkWaitList.lua,
    EkWaitList.xml, EkWaitList.toc and README.md (as recorded in this
    repository's git history from 2026 onward) are licensed under the MIT
    License below.
@@ -37,7 +38,8 @@ This repository contains two kinds of material with different licensing.
    ------------------------------
    The original EkWaitList code and documentation are Copyright (c) Dargen
    (guild Eternal Keggers, server Norgannon), 'Q' (guild Undead and Fabulous,
-   server Crushridge) and Maddiefayee, who continued it
+   server Crushridge), Tandarg, who published it on CurseForge, and
+   Maddiefayee, who continued it
    (https://github.com/Maddiefayee/EkWaitlist, last changed 2019). That
    repository carries no license. The MIT License above does NOT cover the
    original code. It remains under its authors' copyright until they agree to

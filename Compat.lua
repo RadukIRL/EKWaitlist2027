@@ -28,6 +28,19 @@ local C_EventUtils = C_EventUtils;
 Compat.IsRetail = (WOW_PROJECT_ID == WOW_PROJECT_MAINLINE);
 Compat.IsForever = (WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT);
 
+function Compat.FullNames()
+	-- true when a character is "First Surname" and there are no realms (Forever).
+	if (Compat.IsForever) then
+		return true;
+	end
+	return (RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled()) and true or false;
+end
+
+function Compat.FirstPart(name)
+	-- The part of a name people type for short: before the realm, or the first name.
+	return string.match(name, Compat.FullNames() and "^%S+" or "^[^%-]+");
+end
+
 -- ------
 -- Secret values (Midnight and Forever). Chat event payloads such as the
 -- CHAT_MSG_WHISPER text and sender are secret while chat messaging is
@@ -119,8 +132,6 @@ function Compat.InviteUnit(name)
 		return C_PartyInfo.InviteUnit(name);
 	elseif (InviteUnit) then
 		return InviteUnit(name);
-	elseif (InviteByName) then
-		return InviteByName(name);
 	end
 end
 
@@ -144,6 +155,11 @@ function Compat.SendChatMessage(msg, chatType, languageID, target)
 	elseif (SendChatMessage) then
 		return SendChatMessage(msg, chatType, languageID, target);
 	end
+end
+
+function Compat.ChatLocked()
+	-- Addons cannot send chat or addon messages now (e.g. during a boss encounter).
+	return (C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()) and true or false;
 end
 
 function Compat.AddMessageEventFilter(event, filter)

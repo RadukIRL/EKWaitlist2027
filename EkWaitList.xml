@@ -2,10 +2,12 @@
 
 	<Script file="localization.lua"/>
 	<Script file="Compat.lua"/>
+	<Script file="Names.lua"/>
 	<Script file="EkWaitList.lua"/>
 	<Script file="MinimapButton.lua"/>
 	<Script file="Rotation.lua"/>
 	<Script file="Sync.lua"/>
+	<Script file="Attendance.lua"/>
 
 	<Button name="EkWaitList_UIPanelButtonTemplateSmall" virtual="true">
 		<NormalFont style="GameFontNormalSmall"/>
@@ -1551,7 +1553,7 @@
 				<Frames>
 					<Button name="EkWaitList_WaitFrame_ViewButton" inherits="UIPanelButtonTemplate" text="EkWaitList_TEXT_Waitlist_View_Button">
 						<Size>
-							<AbsDimension x="50" y="20"/>
+							<AbsDimension x="90" y="20"/>
 						</Size>
 						<Anchors>
 							<Anchor point="TOPRIGHT">
@@ -1983,7 +1985,7 @@
 						</Layers>
 					</ScrollFrame>
 
-					<EditBox name="EkWaitList_WaitFrame_EB" letters="12" historyLines="0" numeric="false" autoFocus="false">
+					<EditBox name="EkWaitList_WaitFrame_EB" letters="48" historyLines="0" numeric="false" autoFocus="false">
 						<Size>
 							<AbsDimension x="156" y="20"/>
 						</Size>
@@ -2153,7 +2155,7 @@
 					</Layer>
 				</Layers>
 				<Frames>
-					<EditBox name="EkWaitList_EditFrame_NameEB" letters="12" historyLines="0" numeric="false" autoFocus="false">
+					<EditBox name="EkWaitList_EditFrame_NameEB" letters="48" historyLines="0" numeric="false" autoFocus="false">
 						<Size>
 							<AbsDimension x="180" y="20"/>
 						</Size>
@@ -2312,7 +2314,7 @@
 						</Scripts>
 					</Frame>
 
-					<EditBox name="EkWaitList_EditFrame_AltNameEB" letters="12" historyLines="0" numeric="false" autoFocus="false">
+					<EditBox name="EkWaitList_EditFrame_AltNameEB" letters="48" historyLines="0" numeric="false" autoFocus="false">
 						<Size>
 							<AbsDimension x="180" y="20"/>
 						</Size>

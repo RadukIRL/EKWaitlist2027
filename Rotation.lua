@@ -7,11 +7,12 @@
 --  spot opens, the wait list is ranked by:
 --    1. the role the raid is short of (tank / healer / damage),
 --    2. owed bench time (longest first),
---    3. attendance % (EkImport / EkRaidAttend data, when installed),
+--    3. attendance % (Attendance.lua), between players whose owed time is
+--       close (rule "ties", 15 minutes), then the exact owed time,
 --    4. wait list position.
 --  The "Next up" panel beside the window shows the top names with a one-click
 --  Invite (an invite needs a mouse click) and a "Post status" button that
---  writes a short line to guild chat.
+--  writes a short line to guild chat (raid or party chat without a guild).
 --
 --  Bench time is tracked per main character (guild-note main names), so a
 --  player's alts share one record.
@@ -130,11 +131,17 @@ function R.Owed(b, now)
 	return owed;
 end
 
-local function InMyGroup(name)
-	if (not name or name == "") then
-		return false;
+local function GroupKeys()
+	-- Bench keys of everyone in our party or raid (so an alt counts for its main).
+	local keys = {};
+	local raid = IsInRaid and IsInRaid();
+	for i = 1, (raid and GetNumGroupMembers() or GetNumSubgroupMembers()) do
+		local key = R.Key(EkWaitList_Names.UnitName((raid and "raid" or "party") .. i));
+		if (key) then
+			keys[key] = true;
+		end
 	end
-	return (UnitInRaid and UnitInRaid(name)) or (UnitInParty and UnitInParty(name)) or false;
+	return keys;
 end
 
 function R.Reconcile()
@@ -151,16 +158,23 @@ function R.Reconcile()
 			local b = Entry(key, rec.name);
 			if (not b.since) then
 				b.since = now;
-				b.mod = now;
+				if (not b.paused) then
+					b.mod = now;
+				end
+				-- After a logout the clock only restarts. That is not a change, so it must not
+				-- look newer than the record of an officer who stayed online and kept counting.
 			end
+			b.paused = nil;
 		end
 	end
+	local group;
 	for key, b in pairs(EkWaitList_Bench) do
 		if (b.since and not onList[key]) then
+			group = group or GroupKeys();
 			local sat = math.max(0, now - b.since);
 			b.total = (b.total or 0) + sat;
 			b.since = nil;
-			if (InMyGroup(b.name)) then
+			if (group[key]) then
 				b.owed = 0;
 				b.played = now;
 			else
@@ -181,6 +195,7 @@ function R.Pause()
 			b.owed = (b.owed or 0) + sat;
 			b.total = (b.total or 0) + sat;
 			b.since = nil;
+			b.paused = true;
 		end
 	end
 end
@@ -215,6 +230,10 @@ function R.Ranked()
 	R.Reconcile();
 	local now = Now();
 	local need = R.NeededRole();
+	local block = 60 * (EkWaitList_Attend.Rule("ties") or 0);  -- owed time within the same block counts as equal
+	if (block == 0) then
+		block = 1;
+	end
 	local list = {};
 	for i = 1, #EkWaitList_WaitList do
 		local rec = EkWaitList_WaitList[i];
@@ -232,13 +251,16 @@ function R.Ranked()
 		local b = EkWaitList_Bench[R.Key(rec.name) or ""];
 		table.insert(list, {
 			rec = rec, name = rec.name, role = role, match = match,
-			owed = R.Owed(b, now), percent = tonumber(rec.percent) or 0, pos = rec.pos or i,
+			owed = R.Owed(b, now), percent = (EkWaitList_Attend.Percent(rec.name)), pos = rec.pos or i,
 		});
 	end
 	table.sort(list, function(a, b)
 		if (a.match ~= b.match) then return a.match > b.match; end
-		if (a.owed ~= b.owed) then return a.owed > b.owed; end
+		-- Owed time is in seconds and hardly ever equal; compared exactly, attendance would never count.
+		local blockA, blockB = math.floor(a.owed / block), math.floor(b.owed / block);
+		if (blockA ~= blockB) then return blockA > blockB; end
 		if (a.percent ~= b.percent) then return a.percent > b.percent; end
+		if (a.owed ~= b.owed) then return a.owed > b.owed; end
 		return a.pos < b.pos;
 	end);
 	return list, need;
@@ -269,13 +291,22 @@ function R.StatusLine()
 	return text;
 end
 
+function R.StatusChannel()
+	if (IsInGuild()) then
+		return "guild";
+	end
+	return IsInRaid() and "raid" or "party";
+end
+
 function R.PostStatus()
 	-- Called from a button click.
-	if (not IsInGuild()) then
-		EkWaitList_Print("You are not in a guild.");
+	local channel = R.StatusChannel();
+	local problem = EkWaitList_ChatProblem(channel);
+	if (problem) then
+		EkWaitList_Print(problem);
 		return;
 	end
-	EkWaitList_Compat.SendChatMessage(R.StatusLine(), "GUILD");
+	EkWaitList_Compat.SendChatMessage(R.StatusLine(), string.upper(channel));
 end
 
 function R.Invite(name)
@@ -290,16 +321,22 @@ end
 -- ------
 function R.Command(command, rest)
 	if (command == "role") then
-		local name, word = string.match(rest or "", "^%s*(%S+)%s+(%S+)");
+		local name, word = string.match(rest or "", "^%s*(%S.-)%s+(%S+)%s*$");
 		local role = word and ROLE_WORDS[string.lower(word)];
 		if (not name or not role) then
 			EkWaitList_Print("Usage: /ekwl role <name> <tank|heal|dps|any>");
 			return true;
 		end
-		local key = R.Key(EkWaitList_NormalizeName(name));
-		local b = Entry(key, EkWaitList_NormalizeName(name));
+		local found;
+		name, found = EkWaitList_Names.Resolve(name, nil, true);
+		if (found) then
+			EkWaitList_Print(EkWaitList_Names.Ambiguous(name, found));
+			return true;
+		end
+		local b = Entry(R.Key(name), name);
 		b.role = (role ~= "ANY") and role or nil;
 		b.mod = Now();
+		EkWaitList_Sync.RequestSend();
 		EkWaitList_Print(string.format("%s: role set to %s.", b.name, ROLE_LABEL[role]));
 		R.UpdatePanel();
 		return true;
@@ -339,7 +376,7 @@ function R.CreatePanel()
 		return;
 	end
 	panel = CreateFrame("Frame", "EkWaitList_NextUpFrame", EkWaitList_Frame_, "BackdropTemplate");
-	panel:SetSize(230, 200);
+	panel:SetSize(230, 226);
 	panel:SetPoint("TOPLEFT", EkWaitList_Frame_, "TOPRIGHT", -32, -12);
 	panel:SetBackdrop(BACKDROP_DIALOG_32_32);
 	panel:EnableMouse(true);
@@ -373,7 +410,7 @@ function R.CreatePanel()
 	local post = CreateFrame("Button", "EkWaitList_NextUpPost", panel, "UIPanelButtonTemplate");
 	post:SetSize(194, 22);
 	post:SetPoint("TOPLEFT", invite, "BOTTOMLEFT", 0, -4);
-	post:SetText("Post status to guild");
+	panel.Post = post;
 	post:SetScript("OnClick", function()
 		R.PostStatus();
 	end);
@@ -383,6 +420,26 @@ function R.CreatePanel()
 		GameTooltip:Show();
 	end);
 	post:SetScript("OnLeave", function() GameTooltip:Hide(); end);
+
+	local attend = CreateFrame("Button", "EkWaitList_NextUpAttend", panel, "UIPanelButtonTemplate");
+	attend:SetSize(194, 22);
+	attend:SetPoint("TOPLEFT", post, "BOTTOMLEFT", 0, -4);
+	attend:SetScript("OnClick", function()
+		if (IsInGuild()) then
+			local mode = EkWaitList_AttendSync;
+			EkWaitList_Attend.SetSync(mode == "officers" and "guild" or mode == "guild" and "off" or "officers");
+			R.UpdatePanel();
+		else
+			EkWaitList_Attend.SyncCommand("");
+		end
+	end);
+	attend:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
+		GameTooltip:SetText("Click to change: officers, guild or off.\nWith one player, in or out of the guild:\n" .. EkWaitList_Slash1 .. " sync attendance <player>", 1, 1, 1);
+		GameTooltip:Show();
+	end);
+	attend:SetScript("OnLeave", function() GameTooltip:Hide(); end);
+	panel.Attend = attend;
 
 	local sync = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall");
 	sync:SetPoint("BOTTOMLEFT", 18, 16);
@@ -400,6 +457,7 @@ function R.CreatePanel()
 	end);
 	panel:SetScript("OnShow", function() R.UpdatePanel(); end);
 	R.UpdatePanel();
+	EkWaitList_Attend.CreatePanel(panel);
 end
 
 function R.UpdatePanel()
@@ -430,6 +488,8 @@ function R.UpdatePanel()
 		panel.Invite:SetText("Invite");
 		panel.Invite:Disable();
 	end
+	panel.Post:SetText("Post status to " .. R.StatusChannel());
+	panel.Attend:SetText(EkWaitList_Attend.SyncText());
 	if (EkWaitList_Sync and EkWaitList_Sync.StatusText) then
 		panel.Sync:SetText(EkWaitList_Sync.StatusText());
 	end
@@ -449,6 +509,7 @@ ticker:SetScript("OnEvent", function(self, event)
 		return;
 	end
 	if (event == "PLAYER_LOGIN") then
+		EkWaitList_Names.Login();
 		R.CreatePanel();
 	end
 	R.Reconcile();

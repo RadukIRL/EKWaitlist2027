@@ -1,8 +1,8 @@
 ## Interface: 120107, 120105, 16001, 16002
-## Version: 12.1.7
+## Version: 12.1.8
 ## Title: EKWaitlist2027
-## Author: Dargen (Guild: Eternal Keggers, Server: Norgannon); 'Q' (Guild: Undead and Fabulous, Server: Crushridge); Maddiefayee; 2026 retail + WoW Forever port by Raduk and Claude
-## Notes: A wait list addon. Handles main and alternate character names. People can add/remove themselves using whisper commands. Names on the wait list can be accessed by the EkRaidAttend addon when attendance is taken.
+## Author: Dargen (Guild: Eternal Keggers, Server: Norgannon); 'Q' (Guild: Undead and Fabulous, Server: Crushridge); Tandarg; Maddiefayee; 2026 retail + WoW Forever port by Raduk and Claude
+## Notes: A wait list addon. Handles main and alternate character names. People can add/remove themselves using whisper commands. Tracks bench time so raid spots are handed out fairly, and shares the list between officers, across realms.
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\EKWaitlist2027\Media\EK
 ## AddonCompartmentFunc: EkWaitList_OnAddonCompartmentClick
@@ -36,4 +36,11 @@
 ## SavedVariables: EkWaitList_RoleTargets
 ## SavedVariables: EkWaitList_SyncEnabled
 ## SavedVariables: EkWaitList_SyncData
+## SavedVariables: EkWaitList_Attendance
+## SavedVariables: EkWaitList_AttendRules
+## SavedVariables: EkWaitList_AttendSync
+## SavedVariables: EkWaitList_AttendPanel
+## SavedVariables: EkWaitList_HomeRealm
+## SavedVariables: EkWaitList_GuildOwner
+## SavedVariables: EkWaitList_GuildStash
 EkWaitList.xml

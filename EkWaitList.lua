@@ -1,11 +1,11 @@
 --[[
 --
---  EkWaitList 12.1.7 (retail + WoW Forever)
+--  EkWaitList 12.1.8 (retail + WoW Forever)
 --
 --  Refer to index.html for documentation and complete change history.
 --
 --  Author: Dargen of Eternal Keggers, Norgannon.
---  Also:   'Q' of Undead and Fabulous, Crushridge; Maddiefayee (continued it).
+--  Also:   'Q' of Undead and Fabulous, Crushridge; Tandarg (published it on CurseForge); Maddiefayee (continued it).
 --  2026 retail + WoW Forever port: Raduk and Claude.
 --          http://www.eternalkeggers.net
 --
@@ -27,6 +27,7 @@ local ChatFrame_SendTell = Compat.SendTell;
 local SendChatMessage = Compat.SendChatMessage;
 local GetCVar = Compat.GetCVar;
 local SetCVar = Compat.SetCVar;
+local Names = EkWaitList_Names;  -- character names; see Names.lua
 
 -- ------
 -- Saved variables
@@ -67,7 +68,7 @@ EkWaitList_WindowPos = nil;  -- {point, relativePoint, x, y} where the user drag
 -- ------
 -- Variables not saved.
 -- ------
-EkWaitList_Version = "12.1.7"; -- 2026-12-24: retail Midnight + WoW Forever port (was 8.2, 7/3/2019)
+EkWaitList_Version = "12.1.8"; -- 2026-12-27: cross-realm guilds, Forever surnames. 12.1.7: retail Midnight + WoW Forever port (was 8.2, 7/3/2019)
 
 EkWaitList_Slash1 = "/ekwl";
 EkWaitList_Slash2 = "/ekwaitlist";
@@ -84,13 +85,10 @@ EkWaitList_GuildRosterUpdates = 0;
 
 EkWaitList_Whisper_Queue = {};  -- List of whispers that need to be sent
 EkWaitList_Whisper_Queue_Timer = nil;  -- Countdown timer until next whisper is sent.
-EkWaitList_Whisper_Queue_Interval = 0.03;   -- Time between sending whispers (seconds).
+EkWaitList_Whisper_Queue_Interval = 0.3;   -- (0.03 before 2026; faster than the server's chat throttle allows) Time between sending whispers (seconds).
 
 EkWaitList_SentList_WaitList = nil;   -- Temprarily holds wait list sent to us by another person.
 EkWaitList_SentList_From = nil;  -- Name of person who sent us the wait list in EkWaitList_SentList_WaitList.
-EkWaitList_SentList_Timer = nil;  -- Timeout countdown timer used when receiving WD messages.
-EkWaitList_SentList_TimerDefault = 8;  -- Timeout countdown timer used when receiving WD messages.
-EkWaitList_SentList_Count = 0;  -- Used to count number of WD messages still remaining to be read.
 
 EkWaitList_DefPromptDelay = 1;  -- Default delay between prompt windows
 EkWaitList_PromptTimer = nil;  -- nil==No prompt timer, not nil==Prompt frame time remaining.
@@ -127,9 +125,6 @@ EkWaitList_Who_Channels = {
 	{channel = "yell", keywords = EkWaitList_TEXT_Channel_Yell},
 	{channel = "reply", keywords = EkWaitList_TEXT_Channel_Reply},
 };
-
--- Array containing 3-element arrays: [1]==Name, [2]==Attendance % (0-100), [3]==Position in % list (1-n).
-EkWaitList_PercentData = nil;
 
 -- The "unknown" class must be the first item in this array.
 -- Avoid changing the 'id' numbers. They are used when sending waitlist data between players.
@@ -208,16 +203,6 @@ function EkWaitList_ClassList_Init()
 end
 EkWaitList_ClassList_Init();
 
--- EkCheck configuration for this addon.
-EkWaitList_EkCheck_Config = {
-	addonName = "EkWaitList",
-	funcPrefix = "EkWaitList_EkCheck_",
-	defaultColumn = 11,
-	columns = {
-		{ heading=EkWaitList_TEXT_EkCheck_Version, width=60, show=11, sort=11, order="A", justify="CENTER", red=nil, green=nil, blue=nil },
-	},
-};
-
 -- ----------
 -- Blizzard addon code called from this addon:
 --
@@ -275,16 +260,6 @@ EkWaitList_EkCheck_Config = {
 --   WhoFrameEditBox
 --
 --
--- EkCheck references:
---
---   EkCheck_RegisterAddon
---
---
--- EkImport references:
---
---   EkImport_Get_Attendance1
---   EkImport_Get_ImportDate
---   EkImport_UIPercent
 -- ----------
 
 local MULTIBYTE_CHAR = "([\192-\255]?%a?[\128-\191]*)";
@@ -413,28 +388,43 @@ local function strname_utf8(str)
 	return strupper_utf8(strsub_utf8(str, 1, 1)) .. strlower_utf8(strsub_utf8(str, 2));
 end
 
-function EkWaitList_NormalizeName(name)
+function EkWaitList_NormalizeName(name, realm)
 	-- ----------
-	-- Normalize a character name.
+	-- Normalize a character name to the form that is stored and compared (see Names.lua).
 	-- - First character upper case, remainder in lower case.
-	-- - 12 characters maximum.
+	-- - Retail: 12 characters maximum, plus "-Realm" unless it is our own realm.
+	-- - Forever: "First Surname", never a realm.
 	--
 	-- Parameter: name -- Name of character
+	-- Parameter: realm -- Realm the name belongs to if it does not say (default: our own).
 	--
 	-- Returns: a) Normalized name, or "".
 	-- ----------
-	local valName;
+	local valName, ownRealm;
 
-	valName = name;
+	if (type(name) ~= "string" or Compat.IsSecret(name)) then
+		return "";
+	end
+	valName, realm = Names.Split(name), select(2, Names.Split(name)) or realm;
+
+	if (Compat.FullNames()) then
+		valName = string.gsub(valName, "%S+", strname_utf8);
+		valName = string.gsub(valName, "%s+", " ");
+		return string.match(valName, "^ ?(.-) ?$");
+	end
 
 	-- Remove leading, trailing, and embedded spaces.
-	valName = string.match(name, "(%S+)");  -- Match non-space characters
+	valName = string.match(valName, "(%S+)");  -- Match non-space characters
 
 	if (valName and valName ~= "") then
 		-- Limit to 12 characters maximum.
 		valName = strsub_utf8(valName, 1, 12);
 		-- Upper case first letter, lower case the rest
 		valName = strname_utf8(valName);
+		ownRealm = Names.OwnRealm();
+		if (realm and (not ownRealm or strlower(realm) ~= strlower(ownRealm))) then
+			valName = valName .. "-" .. realm;
+		end
 	else
 		valName = "";
 	end
@@ -471,7 +461,6 @@ function EkWaitList_OnLoad(self)
 	self:RegisterEvent("CHAT_MSG_WHISPER"); 
 	self:RegisterEvent("CHAT_MSG_WHISPER_INFORM"); 
 	self:RegisterEvent("GUILD_ROSTER_UPDATE");
-	Compat.RegisterEventIfValid(self, "PARTY_MEMBERS_CHANGED");  -- removed in 5.0; skipped where invalid
 	self:RegisterEvent("GROUP_ROSTER_UPDATE");
 	self:RegisterEvent("PLAYER_LOGIN"); 
 
@@ -488,7 +477,7 @@ function EkWaitList_ShowVersion(print2)
 	-- --------------
 	-- Display current version of the addon.
 	-- --------------
-	local text = "EkWaitList " .. EkWaitList_Version .. " by Dargen (Eternal Keggers, Norgannon), 'Q' (Undead and Fabulous, Crushridge) and Maddiefayee; 2026 port by Raduk and Claude."
+	local text = "EkWaitList " .. EkWaitList_Version .. " by Dargen (Eternal Keggers, Norgannon), 'Q' (Undead and Fabulous, Crushridge), Tandarg and Maddiefayee; 2026 port by Raduk and Claude."
 	if (print2) then
 		EkWaitList_Print2(text);
 	else
@@ -513,39 +502,12 @@ function EkWaitList_OnEvent(self, event, ...)
 	if (event == "PLAYER_LOGIN") then
 		if (not EkWaitList_VarsLoaded) then
 			EkWaitList_VarsLoaded = true;
+			Names.Login();
 
 			EkWaitList_Frame_ApplyLayout();
 
 			-- Initialize the wait list whisper commands.
 			EkWaitList_Whisper_WaitList_Config();
-
-			-- If EkImport addon is installed, then get the attendance percentage list.
-			if (EkImport_Get_Attendance1) then
-				EkWaitList_PercentData = EkImport_Get_Attendance1();
-				if (EkWaitList_PercentData) then
-					for j=1,#EkWaitList_PercentData do
-						EkWaitList_PercentData[j][1] = strlower_utf8(EkWaitList_PercentData[j][1]);
-						EkWaitList_PercentData[j][3] = j;  -- Remember position in the % list.
-					end
-					-- Sort attendance list by name
-					sort(EkWaitList_PercentData, function (a, b)
-										if (a[1] < b[1]) then
-											return true;
-										else
-											return false;
-										end
-									end);
-					if (EkImport_Get_ImportDate) then
-						local date1, date2 = EkImport_Get_ImportDate();
-						EkWaitList_WaitFrame_SubTitle:SetText(EkWaitList_TEXT_Msg_Attendance_As_Of .. date2);
-					end
-				end
-			end
-
-			if (not EkWaitList_PercentData) then
-				-- No attendance data, so default to showing guild rank instead (in the wait list frame).
-				EkWaitList_ShowRank = 1;
-			end
 
 			-- Initialize the wait list.
 			EkWaitList_WaitFrame_WaitList_Config();
@@ -561,10 +523,6 @@ function EkWaitList_OnEvent(self, event, ...)
 			-- Request an updated guild roster.
 			if (IsInGuild()) then
 				EkWaitList_GuildRoster();
-			end
-
-			if (EkCheck_RegisterAddon) then
-				EkCheck_RegisterAddon(EkWaitList_EkCheck_Config);
 			end
 
 			-- 2026: minimap button, and open the window at login.
@@ -616,6 +574,7 @@ function EkWaitList_OnEvent(self, event, ...)
 		if (Compat.IsSecret(text) or Compat.IsSecret(player)) then
 			return;
 		end
+		player = EkWaitList_NormalizeName(player);
 
 		if (EkWaitList_Whispers_wlCommands == 1) then
 
@@ -640,8 +599,7 @@ function EkWaitList_OnEvent(self, event, ...)
 							return;
 
 						elseif (k == "add") then
-							local addName;
-							pos1, pos2, addName = string.find(rest, "^%s-(%S+).*");
+							local addName = Names.Parse(rest);
 
 							EkWaitList_Whisper_WaitList_Add(player, addName);
 							return;
@@ -664,16 +622,6 @@ function EkWaitList_OnEvent(self, event, ...)
 					end
 				end
 			end
-		end
-
-		-- -----
-		-- Test for incoming wait list data.
-		-- -----
-		local pos1, pos2, cmd, msg = string.find(text, "^" .. EkWaitList_AddonName .. " %*(%u+)%* (.*)$");
-		if (cmd and msg) then
-			-- Incoming data message.
-			EkWaitList_Whisper_SentList_Receive_Msg(player, cmd, msg);
-			return;
 		end
 
 		-- The whisper is not EkWaitList related.
@@ -715,12 +663,6 @@ function EkWaitList_ChatFrame_MessageFilter(self, event, ...)
 			end
 		end
 
-		-- Prevent incoming wait list data from appearing in the chat frame.
-		local pos1, pos2, cmd, msg = string.find(text, "^" .. EkWaitList_AddonName .. " %*(%u+)%* (.*)$");
-		if (cmd and msg) then
-			return true;
-		end
-
 	elseif (event == "CHAT_MSG_WHISPER_INFORM") then
 		-- Prevent outgoing wait list whisper text from appearing in the chat frame.
 		if (EkWaitList_Whispers_wlCommands == 1 and EkWaitList_Whispers_wlOutgoing == 0) then
@@ -728,12 +670,6 @@ function EkWaitList_ChatFrame_MessageFilter(self, event, ...)
 			if (strsub(text, 1, strlen(EkWaitList_AddonName)) == EkWaitList_AddonName) then
 				return true;
 			end
-		end
-
-		-- Prevent outgoing wait list data from appearing in the chat frame.
-		local pos1, pos2, cmd, msg = string.find(text, "^" .. EkWaitList_AddonName .. " %*(%u+)%* (.*)$");
-		if (cmd and msg) then
-			return true;
 		end
 	end
 
@@ -805,14 +741,6 @@ function EkWaitList_OnUpdate(self, elapsed)
 					EkWaitList_Frame_MenuButton5:Enable();
 				end
 			end
-		end
-	end
-
-	-- Timeout counter used while waiting for WD messages.
-	if (EkWaitList_SentList_Timer) then
-		EkWaitList_SentList_Timer = EkWaitList_SentList_Timer - elapsed;
-		if (EkWaitList_SentList_Timer < 0) then
-			EkWaitList_Whisper_SentList_Reset();
 		end
 	end
 
@@ -888,13 +816,19 @@ function EkWaitList_Command(msg)
 		EkWaitList_Print2(EkWaitList_Slash1 .. " minimap -- Show/hide the minimap button.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " autoopen -- Turn opening the window at login on/off.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " bench -- Show the fair bench ranking.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance [name] -- Show raid attendance and item level.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance track <name> -- Track a recruit who is not in the guild.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance add <name> -- Credit a player for tonight.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance skip -- Don't count tonight (again to count it).");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " attendance rules -- Show the rules; attendance set <rule> <value|off|default> changes one.");
+		EkWaitList_Print2(EkWaitList_Slash1 .. " sync attendance <officers|guild|off|player> -- Sync attendance.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " role <name> <tank|heal|dps|any> -- Set a player's role.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " need <tanks> <healers> -- Set the raid's role targets.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " sync [on|off|now] -- Share the wait list with other officers.");
 		EkWaitList_Print2(EkWaitList_Slash1 .. " -- " .. EkWaitList_TEXT_Help_Window);
 
 	elseif (command == EkWaitList_TEXT_Command_Add) then
-		local pos1, pos2, name = string.find(rest, "^%s-(%S+).*");
+		local name = Names.Parse(rest);
 		if (not name) then
 			-- Show the add a player to waitlist pane
 			EkWaitList_UIShowAdd();
@@ -916,7 +850,7 @@ function EkWaitList_Command(msg)
 		ReloadUI();
 
 	elseif (command == EkWaitList_TEXT_Command_Remove) then
-		local pos1, pos2, name = string.find(rest, "^%s-(%S+).*");
+		local name = Names.Parse(rest);
 		if (name) then
 			-- Remove specified player from the wait list.
 			EkWaitList_Command_Waitlist_Remove(name);
@@ -960,6 +894,9 @@ function EkWaitList_Command(msg)
 	elseif (EkWaitList_Rotation and EkWaitList_Rotation.Command(command, rest)) then
 		-- role / need / bench (Rotation.lua)
 
+	elseif (EkWaitList_Attend.Command(command, rest)) then
+		-- attendance (Attendance.lua)
+
 	elseif (EkWaitList_Sync and EkWaitList_Sync.Command(command, rest)) then
 		-- sync (Sync.lua)
 
@@ -998,6 +935,24 @@ function EkWaitList_Command_Waitlist_Remove(name)
 	-- Remove player from the wait list via a command.
 	-- ----------
 	EkWaitList_WaitFrame_RemovePlayer(1, name)
+end
+
+function EkWaitList_ChatProblem(chatType)
+	-- ----------
+	-- Returns why a chat message of this type cannot be sent now, or nil if it can.
+	-- ----------
+	if (Compat.ChatLocked()) then
+		return EkWaitList_TEXT_Msg_Chat_Locked;
+	elseif (chatType == "guild" and not IsInGuild()) then
+		return EkWaitList_TEXT_Msg_Chat_NoGuild;
+	elseif (chatType == "officer" and not EkCanOfficerChat()) then
+		return EkWaitList_TEXT_Msg_Chat_NoOfficer;
+	elseif (chatType == "raid" and not IsInRaid()) then
+		return EkWaitList_TEXT_Msg_Chat_NoRaid;
+	elseif (chatType == "party" and not IsInGroup()) then
+		return EkWaitList_TEXT_Msg_Chat_NoParty;
+	end
+	return nil;
 end
 
 function EkWaitList_Command_Announce(keyword)
@@ -1068,6 +1023,18 @@ function EkWaitList_Command_Announce(keyword)
 		end
 	end
 
+	-- Say so when it cannot be sent, rather than failing silently.
+	local problem = EkWaitList_ChatProblem(chatType);
+	if (problem) then
+		EkWaitList_Print(problem);
+		return;
+	end
+	if (chatType == "raid" or chatType == "party") then
+		if (IsInGroup(LE_PARTY_CATEGORY_INSTANCE or 2)) then
+			chatType = "instance_chat";  -- Raid Finder / Group Finder groups
+		end
+	end
+
 	-- Announce over the channel who is on the wait list.
 	EkWaitList_AddQueueMsg(EkWaitList_GetWhoIsOnWaitList(), chatType, chanNum, 0);
 end
@@ -1092,6 +1059,9 @@ function EkCanOfficerChat(rank)
 		else
 			-- Rank index returned by GetGuildInfo() starts at 0 for guild master.
 			guildName, rankName, rankIndex = GetGuildInfo("player");
+		end
+		if (not rankIndex) then
+			return false;  -- Guild data not loaded yet.
 		end
 		-- GuildControlSetRank() requires a rank 1 for guild master, so add 1.
 		rankIndex = rankIndex + 1;
@@ -1126,13 +1096,6 @@ function EkWaitList_UIShow()
 	end
 end
 
-function EkWaitList_UIHide()
-	-- Hide the GUI
-	if (EkWaitList_Frame_:IsShown()) then
-		EkWaitList_Frame_UIPanelHide(EkWaitList_Frame_);
-	end
-end
-
 function EkWaitList_UIToggle()
 	-- Toggle GUI visibility.
 	if (EkWaitList_Frame_:IsShown()) then
@@ -1140,22 +1103,6 @@ function EkWaitList_UIToggle()
 	else
 		EkWaitList_Frame_UIPanelShow(EkWaitList_Frame_);
 	end
-end
-
-function EkWaitList_UIToggleWaiting()
-	-- Toggle the waiting pane
-	if (EkWaitList_Frame_:IsShown()) then
-		if (EkWaitList_Frame_GetTab() == EkWaitList_Frame_TabWait) then
-			EkWaitList_Frame_UIPanelHide(EkWaitList_Frame_);
-			return;
-		end
-	end
-
-	EkWaitList_Frame_UIPanelShow(EkWaitList_Frame_);
-	if (EkWaitList_WaitFrame_Mode == 1 or EkWaitList_WaitFrame_Mode == 2) then
-		EkWaitList_WaitFrame_Mode = 0;
-	end
-	EkWaitList_Frame_GotoTab(EkWaitList_Frame_TabWait);
 end
 
 function EkWaitList_UIToggleOptions(page)
@@ -1256,24 +1203,6 @@ function EkWaitList_GetGameTime()
 end
 
 
-function EkWaitList_GetDate(year, month, day, hour, min, sec)
-	-- ----------
-	-- Returns date table for the specified numbers.
-	-- ----------
-	local tbl = {year = year, month = month, day = day, hour = hour, min = min, sec = sec};
-
-	-- Determine correct daylight savings time flag.
-	local date1 = date("*t", time(tbl));
-
-	-- Assign correct dst value back to the table we're building.
-	tbl.isdst = date1.isdst;
-
-	-- Reconvert the table now that we have the correct dst flag, to fill in
-	-- the other values we weren't passed as parameters.
-	return date("*t", time(tbl));
-end
-
-
 function EkWaitList_SendWhisper(msg, name, splitlong)
 	-- ----------
 	-- Add whisper to the message queue.
@@ -1282,16 +1211,6 @@ function EkWaitList_SendWhisper(msg, name, splitlong)
 		splitlong = 1;
 	end
 	EkWaitList_AddQueueMsg(msg, "WHISPER", name, splitlong, 1);
-end
-
-function EkWaitList_SendWhisper2(msg, name, splitlong)
-	-- ----------
-	-- Add whisper to the message queue (won't send "<EkWaitList>" at start of whisper).
-	-- ----------
-	if (not splitlong) then
-		splitlong = 1;
-	end
-	EkWaitList_AddQueueMsg(msg, "WHISPER", name, splitlong, 0);
 end
 
 function EkWaitList_AddQueueMsg(msg, chatType, name, splitlong, addonFlag)
@@ -1322,6 +1241,9 @@ function EkWaitList_SendQueueMsg()
 	-- Returns: true if message was sent, false if nothing to send.
 	-- ----------
 	if (#EkWaitList_Whisper_Queue > 0) then
+		if (Compat.ChatLocked()) then
+			return true;  -- Keep it until the encounter ends.
+		end
 		local rec = EkWaitList_Whisper_Queue[1];
 
 		EkWaitList_SendChatMessage(rec.msg, rec.chatType, rec.name, rec.splitlong, rec.addonFlag);
@@ -1470,12 +1392,14 @@ function EkWaitList_GetGuildInfo(offline)
 		-- EkWaitList_GuildInfo[num] = {};
 		local rec;
 		local main;
+		local byName, byBase = {}, {};
 		local name, rank, rankIndex, level, class, zone, group, note, officernote, online, status;
 		for i=1, num do
 			name, rank, rankIndex, level, class, zone, note, officernote, online, status = GetGuildRosterInfo(i);
 			group = "no";
 
-			if (name) then
+			name = EkWaitList_NormalizeName(name);  -- The roster returns "Name-Realm" (Forever: "First Surname").
+			if (name ~= "") then
 				rec = {};
 				rec["name"] = name;
 				rec["lower"] = strlower_utf8(name);
@@ -1487,10 +1411,6 @@ function EkWaitList_GetGuildInfo(offline)
 				rec["online"] = online;
 				rec["level"] = level;
 
-				rec["cpos"] = 0;
-				rec["cpercent"] = 0;
-				rec["mpos"] = 0;
-				rec["mpercent"] = 0;
 
 				main = nil;
 
@@ -1499,22 +1419,33 @@ function EkWaitList_GetGuildInfo(offline)
 					local pos1, pos2;
 					if (EkWaitList_MainNameNote == 2) then
 						-- Extract name of main character from the officer note.
-						pos1, pos2, main = string.find(officernote, pattern);
+						pos1, pos2, main = string.find(officernote or "", pattern);
 					else
 						-- Extract name of main character from the public note.
-						pos1, pos2, main = string.find(note, pattern);
+						pos1, pos2, main = string.find(note or "", pattern);
 					end
 				end
 
-				-- If not using main names, or if one could not be found, then default to the character's name.
-				if (main == nil or main == "") then
-					main = name;
-				end
+				rec["main"] = main;  -- as written in the note; resolved below.
 
-				main = EkWaitList_NormalizeName(main);
-				rec["main"] = main;  -- name of player's main character.
+				local base = strlower(Compat.FirstPart(name));
+				byName[strlower(name)] = name;
+				byBase[base] = byBase[base] or {};
+				table.insert(byBase[base], name);
 
 				table.insert(EkWaitList_GuildInfo, rec);
+			end
+		end
+
+		-- Main names need the whole roster: a note says "Bob", not which realm (or surname).
+		for i = 1, #EkWaitList_GuildInfo do
+			rec = EkWaitList_GuildInfo[i];
+			main = rec["main"];
+			-- If not using main names, or if one could not be found, then default to the character's name.
+			if (main == nil or main == "") then
+				rec["main"] = rec["name"];
+			else
+				rec["main"] = Names.ResolveMain(main, rec["name"], byName, byBase);
 			end
 		end
 		-- Sort the table
@@ -1526,106 +1457,9 @@ function EkWaitList_GetGuildInfo(offline)
 							end
 						end)
 
-		if (EkWaitList_PercentData) then
-			EkWaitList_MergeAttend();
-		end
 	end
 
 	EkWaitList_SetGuildRosterShowOffline(oldOffline);
-end
-
-function EkWaitList_MergeAttend()
-	-- ----------------
-	-- Merge attendance data with guild main/alternate info.
-	--
-	-- Updates: EkWaitList_GuildInfo[]
-	-- ----------------
-	local attendData;
-	local numAttend;
-	local mainAttend, newAttend;
-	local guildData;
-
-	guildData = EkWaitList_GuildInfo;
-
-	-- Retrieve the list of names sorted by attendance.
-	-- [row][1] == name
-	-- [row][2] == attendance percentage
-	attendData = EkWaitList_PercentData;
-	numAttend = #attendData;
-
-	-- -----
-	-- Create table indexed by each player's main character's name.
-	-- Each entry will have the player's total attendance percentage
-	-- and the player's best position in the attendance list.
-	-- -----
-	mainAttend = {};
-	for i=1,numAttend do
-		local name, perc, posn, guildRec, rec, main;
-
-		name = attendData[i][1];
-		perc = attendData[i][2];
-		posn = attendData[i][3];
-		name = EkWaitList_NormalizeName(name);
-
-		-- Get name of main character for this player.
-		local pos = EkWaitList_IsNameInGuild(name);
-		if (pos == 0) then
-			-- Name is not in the guild.
-			rec = {};
-			rec["pos"] = posn;
-			rec["percent"] = perc;
-			mainAttend[name] = rec;
-		else
-			-- Name is in the guild.
-			guildRec = EkWaitList_GuildInfo[pos];
-
-			main = guildRec["main"];
-
-			-- Update main character's data
-			rec = mainAttend[main];
-			if (not rec) then
-				-- Create new entry in the table for this character.
-				rec = {};
-				rec["pos"] = posn;
-				rec["percent"] = perc;
-				mainAttend[main] = rec;
-			else
-				-- Accumulate percentages for this player's characters.
-				rec["percent"] = rec["percent"] + perc;
-				-- Keep track of the lowest (best) character's position in the attendance list.
-				if (posn < rec["pos"]) then
-					rec["pos"] = posn;
-				end
-			end
-
-			-- Update this character's data in the guild record.
-			guildRec["cpos"] = posn;
-			guildRec["cpercent"] = perc;
-		end
-	end
-
-	-- -----
-	-- Copy main characters' attendance percentages into the guild array.
-	-- -----
-	for i=1,#EkWaitList_GuildInfo do
-		local name, main, mainRec, guildRec;
-
-		guildRec = EkWaitList_GuildInfo[i];
-
-		-- Get main character's name.
-		main = guildRec["main"];
-
-		-- Get attendance info for the main character.
-		mainRec = mainAttend[main];
-
-		if (mainRec) then
-			guildRec["mpercent"] = mainRec["percent"];  -- total attendance percentage
-			guildRec["mpos"] = mainRec["pos"];   -- best position in attendance list
-		else
-			guildRec["mpercent"] = 0;
-			guildRec["mpos"] = #attendData + 1;
-		end
-	end
 end
 
 function EkWaitList_IsNameInGuild(player)
@@ -1638,7 +1472,7 @@ function EkWaitList_IsNameInGuild(player)
 		return 0;
 	end
 
-	local text = strlower_utf8(player);
+	local text = strlower_utf8(EkWaitList_NormalizeName(player));
 	local name, num, info;
 	local left, right, mid;
 	local findtext, rec, found;
@@ -1730,6 +1564,14 @@ function EkWaitList_MainName_GetPattern()
 	local mainStart = EkWaitList_MainName_Convert(EkWaitList_MainNameStart);
 	local mainEnd = EkWaitList_MainName_Convert(EkWaitList_MainNameEnd);
 	local pattern = mainStart .. "%s-(%S+)%s-" .. mainEnd;
+	if (Compat.FullNames()) then
+		-- The name may have a surname.
+		if (mainEnd == "") then
+			pattern = mainStart .. "%s*(%S+%s*%S*)";
+		else
+			pattern = mainStart .. "%s*(%S.-)%s*" .. mainEnd;
+		end
+	end
 	return pattern;
 end
 
@@ -1741,18 +1583,15 @@ function EkWaitList_Name_AutoComplete(self)
 	local textlen = strlen(text);
 	local name, info;
 	local left, right, mid;
-	local findtext, rec;
-	local left, right, mid;
+	local rec;
 
-	if (not IsInGuild()) then
+	if (not IsInGuild() or textlen == 0) then
 		return;
 	end
 
 	EkWaitList_GetGuildInfo(1);
 
 	info = EkWaitList_GuildInfo;
-
-	findtext = "^" .. text;
 
 	left = 1;
 	right = #info;
@@ -1762,7 +1601,13 @@ function EkWaitList_Name_AutoComplete(self)
 		rec = info[mid];
 
 		-- if (rec["lower"] == text) then
-		if (strfind(rec["lower"], findtext)) then
+		if (strsub(rec["lower"], 1, textlen) == text) then
+
+			-- Offer the first match: "Bob" before "Bob-Area52".
+			while (mid > 1 and strsub(info[mid - 1]["lower"], 1, textlen) == text) do
+				mid = mid - 1;
+			end
+			rec = info[mid];
 
 			-- Update the name
 			self:SetText(rec["name"]);
@@ -1776,18 +1621,6 @@ function EkWaitList_Name_AutoComplete(self)
 			left  = mid + 1;
 		end
 	end
-end
-
-function EkWaitList_SetTooltip_Cursor(owner, normalText)
-	-- ----------
-	-- Set tooltip anchored to the cursor.
-	-- ----------
---	if (EkWaitList_ShowTooltips ~= 1) then
---		return
---	end
-	GameTooltip:SetOwner(owner, "ANCHOR_CURSOR");
-	GameTooltip:SetText(normalText);
-	GameTooltip:Show();
 end
 
 function EkWaitList_SetTooltip_Anchor(owner, normalText, anchor, x, y, wrap)
@@ -2622,15 +2455,6 @@ function EkWaitList_OptionsFrame_ShowTooltipsCB_OnClick()
 	EkWaitList_OptionsFrame_ClearFocus();
 end
 
-function EkWaitList_OptionsFrame_ShowTooltipsCB_Update()
-	-- ----------
-	-- Update the "show detailed tooltips" checkbox.
-	-- ----------
-	local CB = EkWaitList_OptionsFrame_ShowTooltipsCB;
-
-	CB:SetChecked(EkWaitList_ShowTooltips == 1);
-end
-
 -- ----------
 -- "Show tooltips at cursor"
 -- ----------
@@ -3069,14 +2893,8 @@ function EkWaitList_WaitFrame_OnShow()
 	msg = EkWaitList_WaitFrame_Message;
 	msg:SetTextColor(1, 1, 1);
 
-	if (EkWaitList_PercentData) then
-		EkWaitList_WaitFrame_ViewButton:Show();
-		EkWaitList_WaitFrame_ToggleButton:Show();
-	else
-		EkWaitList_WaitFrame_ViewButton:Hide();
-		EkWaitList_WaitFrame_ToggleButton:Hide();
-		EkWaitList_ShowRank = 1;
-	end
+	EkWaitList_WaitFrame_ViewButton:Show();
+	EkWaitList_WaitFrame_ToggleButton:Show();
 	EkWaitList_WaitFrame_ToggleTimeButton:Show();
 
 	EkWaitList_WaitFrame_WaitList_Config();
@@ -3104,28 +2922,7 @@ function EkWaitList_WaitFrame_LookupPercent(name)
 	-- ----------
 	-- Lookup attendance percentage for the specified name.
 	-- ----------
-	local percent;
-
-	percent = 0;
-	if (EkWaitList_PercentData) then
-		local pos = EkWaitList_IsNameInGuild(name);
-		if (pos > 0) then
-			local grec = EkWaitList_GuildInfo[pos];
-			percent = grec["mpercent"];
-		else
-			local attend, lower;
-			attend = EkWaitList_PercentData;
-			lower = strlower_utf8(name);
-			for j=1,#attend do
-				if (attend[j][1] == lower) then
-					percent = attend[j][2];
-					break;
-				end
-			end
-		end
-	end
-
-	return percent;
+	return (EkWaitList_Attend.Percent(name));
 end
 
 function EkWaitList_WaitFrame_ListInit()
@@ -3569,11 +3366,7 @@ function EkWaitList_WaitFrame_ListUpdate()
 					fs:SetText("--");
 				end
 			else
-				if (EkWaitList_PercentData) then
-					fs:SetText("" .. rec["percent"]);
-				else
-					fs:SetText(" ");
-				end
+				fs:SetText("" .. rec["percent"]);
 			end
 			fs:Show();
 
@@ -3778,9 +3571,7 @@ function EkWaitList_WaitFrame_Button_OnEnter(self)
 	        text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Rank .. "|r " .. grec["rankIndex"] .. ", " .. grec["rank"] .. "\n";
 	end
 
-	if (EkWaitList_PercentData) then
-	        text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Attendance .. "|r " .. rec["percent"] .. " %\n";
-	end
+	text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Attendance .. "|r " .. EkWaitList_Attend.Summary(rec["name"]) .. "\n";
 
         text = text .. white .. EkWaitList_TEXT_Player_Tooltip_Position .. "|r " .. rec["pos"] .. "\n";
         text = text .. "\n";
@@ -3836,13 +3627,11 @@ end
 
 function EkWaitList_WaitFrame_ViewButton_OnClick()
 	-- ----------
-	-- User clicked on the button to view the attendance percentage data.
+	-- User clicked on the button that shows or hides the attendance panel.
 	-- ----------
 	EkWaitList_GuildRoster();
 
-	if (EkImport_UIPercent) then
-		EkImport_UIPercent(2);  -- 2==Toggle the window
-	end
+	EkWaitList_Attend.TogglePanel();
 end
 
 function EkWaitList_WaitFrame_ViewButton_OnEnter(self)
@@ -4908,7 +4697,11 @@ function EkWaitList_WaitFrame_Confirm_SendWaitList()
 	-- Confirm sending of wait list to a player.
 	-- ----------
 	local eb = EkWaitList_WaitFrame_EB;
-	local name = eb:GetText();
+	local name, found = Names.Resolve(eb:GetText());
+	if (found) then
+		EkWaitList_Print(Names.Ambiguous(name, found));
+		return;
+	end
 
 	EkWaitList_SendWaitListTo = name;
 	EkWaitList_Whisper_WaitList_Send(EkWaitList_SendWaitListTo);
@@ -4984,7 +4777,7 @@ function EkWaitList_WaitFrame_EB_ValidPlayer()
 	end
 
 	if (result == 0) then
-		if (EkWaitList_IsNameInGuild(text) == 0) then
+		if (EkWaitList_IsNameInGuild((Names.Resolve(text))) == 0) then
 			if (IsInGuild()) then
 				result = 3;  -- Name is not in guild.
 			end
@@ -5621,7 +5414,7 @@ function EkWaitList_WaitFrame_IsInGroup(name)
 		end
 
 		if (UnitExists(unitId)) then
-			unitName = UnitName(unitId);
+			unitName = Names.UnitName(unitId);
 		else
 			unitName = nil;
 		end
@@ -5638,7 +5431,7 @@ function EkWaitList_WaitFrame_IsInGroup(name)
 	end
 
 	if (pos) then
-		return pos, unitType, unitId, UnitName(unitId);
+		return pos, unitType, unitId, Names.UnitName(unitId);
 	end
 
 	-- Second pass: Check main names.
@@ -5650,7 +5443,7 @@ function EkWaitList_WaitFrame_IsInGroup(name)
 		end
 
 		if (UnitExists(unitId)) then
-			unitName = UnitName(unitId);
+			unitName = Names.UnitName(unitId);
 		else
 			unitName = nil;
 		end
@@ -5691,7 +5484,7 @@ function EkWaitList_WaitFrame_IsInGroup(name)
 	end
 
 	if (pos) then
-		return pos, unitType, unitId, UnitName(unitId), main1, main2;
+		return pos, unitType, unitId, Names.UnitName(unitId), main1, main2;
 	end
 
 	return nil;
@@ -5723,7 +5516,7 @@ function EkWaitList_WaitFrame_RemoveMembers()
 			unitId = unitType .. r;
 		end
 		if (UnitExists(unitId)) then
-			name = UnitName(unitId);
+			name = Names.UnitName(unitId);
 		else
 			name = nil;
 		end
@@ -5782,7 +5575,16 @@ function EkWaitList_WaitFrame_AddPlayer(mode, name, tellName)
 	local addMode, valid, msg, result, pos, val1;
 	local name0, mainA, mainB;
 
-	name1 = EkWaitList_NormalizeName(name);
+	if (mode == 1) then
+		local found;
+		name1, found = Names.Resolve(name);
+		if (found) then
+			EkWaitList_Print(Names.Ambiguous(name1, found));
+			return;
+		end
+	else
+		name1 = EkWaitList_NormalizeName(name);
+	end
 	name2 = "";
 	addMode = true;
 
@@ -5906,8 +5708,7 @@ function EkWaitList_WaitFrame_AddPlayer(mode, name, tellName)
 		class = EkWaitList_TEXT_Class_Unknown;
 		pos = EkWaitList_IsNameInGuild(name1);
 		if (pos > 0) then
-			rec = EkWaitList_GuildInfo[pos];
-			class = rec["class"];
+			class = EkWaitList_GuildInfo[pos]["class"];
 		end
 
 		name2 = "";
@@ -5954,7 +5755,16 @@ function EkWaitList_WaitFrame_RemovePlayer(mode, name)
 	-- ----------
 	local nameTemp, msg;
 
-	nameTemp = EkWaitList_NormalizeName(name);
+	if (mode == 1) then
+		local found;
+		nameTemp, found = Names.Resolve(name, nil, true);
+		if (found) then
+			EkWaitList_Print(Names.Ambiguous(nameTemp, found));
+			return;
+		end
+	else
+		nameTemp = EkWaitList_NormalizeName(name);
+	end
 
 	local total = 0;
 	local waitSub, whichName, primary, secondary, mainA, mainB;
@@ -6193,8 +6003,7 @@ function EkWaitList_WaitFrame_Invite(name)
 	-- ----------
 	-- Invite a player.
 	-- ----------
-	local invite = InviteUnit or InviteByName;  -- WoW 2.0 == InviteUnit, WoW 1.12 == InviteByName
-	invite(name);
+	InviteUnit(name);
 end
 
 function EkWaitList_WaitFrame_Who(name)
@@ -6202,7 +6011,11 @@ function EkWaitList_WaitFrame_Who(name)
 	-- Show /WHO info for a player.
 	-- ----------
 	local text;
-	text = "n-" .. name;
+	if (Compat.FullNames()) then
+		text = 'n-"' .. name .. '"';
+	else
+		text = "n-" .. Names.Split(name);  -- /who has no realm part
+	end
 	SendWho(text);
 	if (WhoFrameEditBox) then
 		WhoFrameEditBox:SetText(text);
@@ -6348,7 +6161,7 @@ function EkWaitList_EditFrame_Name_Valid(whichName, name1, name2, addMode)
 	end
 
 	local pos1, pos2 = string.find(name, " ");
-	if (pos1) then
+	if (pos1 and not Compat.FullNames()) then
 		-- Don't allow a space in the name.
 		return 2;
 	end
@@ -6468,6 +6281,15 @@ function EkWaitList_EditFrame_NameEB_EditStop(cancel)
 	end
 end
 
+local function EditName(text)
+	-- Name typed in the edit window -> stored form. On retail a name with a space in it
+	-- is left alone, so that it is reported.
+	if (not Compat.FullNames() and string.find(text, "^%s*[^%s%-]+%s+%S")) then
+		return text;
+	end
+	return Names.Resolve(text);
+end
+
 function EkWaitList_EditFrame_NameEB_Valid()
 	-- ----------
 	-- Validate the player named being edited.
@@ -6475,8 +6297,8 @@ function EkWaitList_EditFrame_NameEB_Valid()
 	local ebMain = EkWaitList_EditFrame_NameEB;
 	local ebAlt  = EkWaitList_EditFrame_AltNameEB;
 
-	local main = ebMain:GetText();
-	local alt = ebAlt:GetText();
+	local main, found = EditName(ebMain:GetText());
+	local alt, foundAlt = EditName(ebAlt:GetText());
 
 	local addMode, valid, msg, result, pos, val1;
 	local name, mainA, mainB;
@@ -6495,7 +6317,10 @@ function EkWaitList_EditFrame_NameEB_Valid()
 	msg = nil;
 	valid = false;
 
-	if (result == 0) then
+	if (found) then
+		msg = EkWaitList_TEXT_EditWindow_Valid_Full_Name;
+
+	elseif (result == 0) then
 		valid = true;
 
 	elseif (result == 1) then
@@ -6548,7 +6373,7 @@ function EkWaitList_EditFrame_NameEB_Changed()
 
 	-- Update class.
 	local ebMain = EkWaitList_EditFrame_NameEB;
-	local main = ebMain:GetText();
+	local main = EditName(ebMain:GetText());
 
 	local class, pos, rec;
 
@@ -6685,8 +6510,8 @@ function EkWaitList_EditFrame_AltNameEB_Valid()
 	local ebMain = EkWaitList_EditFrame_NameEB;
 	local ebAlt  = EkWaitList_EditFrame_AltNameEB;
 
-	local main = ebMain:GetText();
-	local alt = ebAlt:GetText();
+	local main, found = EditName(ebMain:GetText());
+	local alt, foundAlt = EditName(ebAlt:GetText());
 
 	local addMode, valid, msg, result, pos, val1;
 	local name, mainA, mainB;
@@ -6705,7 +6530,10 @@ function EkWaitList_EditFrame_AltNameEB_Valid()
 	msg = nil;
 	valid = false;
 
-	if (result == 0) then
+	if (foundAlt) then
+		msg = EkWaitList_TEXT_EditWindow_Valid_Full_Name;
+
+	elseif (result == 0) then
 		valid = true;
 
 	elseif (result == 2) then
@@ -6935,8 +6763,8 @@ function EkWaitList_EditFrame_Accept2()
 
 	local name1, name2, comment, class, addMode;
 
-	name1 = ebName:GetText();
-	name2 = ebAltName:GetText();
+	name1 = EditName(ebName:GetText());
+	name2 = EditName(ebAltName:GetText());
 	comment = ebComment:GetText();
 	class = EkWaitList_EditFrame_ClassDropDown_List[EkWaitList_EditFrame_ClassDropDown_ID];
 
@@ -7144,12 +6972,11 @@ function EkWaitList_PromptFrame_Button1_OnClick()
 	if (EkWaitList_PromptFrame_Mode == EkWaitList_PROMPT_WAITLIST_JOIN) then
 		frame:Hide();
 		EkWaitList_WaitFrame_RemovePlayers("all", nil);
-		EkWaitList_WaitFrame_Refresh_List(close_editpane);
+		EkWaitList_WaitFrame_Refresh_List();
 
 	elseif (EkWaitList_PromptFrame_Mode == EkWaitList_PROMPT_WAITLIST_SENT) then
 		frame:Hide();
 		EkWaitList_Whisper_SentList_ReplaceWaitList();
-		EkWaitList_WaitFrame_Refresh_List(close_editpane);
 	end
 end
 
@@ -7414,6 +7241,18 @@ function EkWaitList_Whisper_WaitList_Add(tellName, addName)
 	-- If user specified a name to add...
 	if (addName and not EkWaitList_IsEmpty(addName)) then
 
+		-- A short name means the whisperer's own realm, or their own first name.
+		local found;
+		if (strlower(addName) == strlower(Compat.FirstPart(tellName))) then
+			addName = tellName;
+		else
+			addName, found = Names.Resolve(addName, Names.RealmOf(tellName));
+			if (found) then
+				EkWaitList_SendWhisper(Names.Ambiguous(addName, found), tellName);
+				return;
+			end
+		end
+
 		-- Is the name in the guild?
 		local pos = EkWaitList_IsNameInGuild(addName);
 		if (pos == 0) then
@@ -7491,239 +7330,12 @@ end
 
 function EkWaitList_Whisper_WaitList_Send(tellName)
 	-- ----------
-	-- Send the wait list to the specified player via whispers.
+	-- Send the wait list to the specified player (addon messages; see Sync.lua).
 	-- ----------
 
 	-- Sending wait list to tellName.
 	EkWaitList_Print(string.format(EkWaitList_TEXT_Msg_Send_WaitList_To, tellName));
-	EkWaitList_Whisper_SentList_Send_Msg_WD(tellName);
-end
-
-function EkWaitList_Whisper_SentList_Receive_Msg(fromName, cmd, msg)
-	-- ----------
-	-- Receive an incoming message.
-	--
-	-- fromName -- The name of the person the message is from.
-	-- cmd -- The command code.
-	-- msg -- The remainder of the message.
-	-- ----------
-	local pos1, pos2, version, data;
-
-	pos1, pos2, version, data = string.find(msg, "^(%d+)%s*(.*)$");
-	if (not pos1) then
-		return;
-	end
-
-	rec = {};
-
-	if (cmd == "WD") then
-		EkWaitList_Whisper_SentList_Receive_Msg_WD(fromName, version, data);
-	end
-end
-
-function EkWaitList_Whisper_SentList_Send_Msg_WD(toName)
-	-- ----------
-	-- Send wait list data messages.
-	--
-	-- toName -- Name of the person to send the data to.
-	-- ----------
-
-	-- <EkWaitList> *WD* Ver Max Num Pos Name Class Local Server Rank Att Name2 Comments
-
-	-- Note: The data may not be sent in position sequence (depends on current sort order).
-
-	local rec, msg, class, rank, name2, numItems, classes;
-	local ver;
-
-	numItems = #EkWaitList_WaitList;
-	for i = 1, numItems do
-		rec = EkWaitList_WaitList[i];
-
-		-- Convert localized class name to a non-localized numeric version.
-		class = nil;
-		classes = EkWaitList_ClassList;
-		for c = 1, #classes do
-			if (classes[c]["name"] == rec.class) then
-				class = classes[c]["id"];
-				break;
-			end
-		end
-		if (not class) then
-			-- Use the "Unknown" class.
-			class = 1;
-		end
-
-		if (rec.rankIndex) then
-			rank = rec.rankIndex;
-		else
-			rank = "-";
-		end
-
-		if (rec.altname ~= "") then
-			name2 = rec.altname;
-		else
-			name2 = "*";
-		end
-
-		ver = "1";
-		msg = "*WD*"
-			.. " " .. ver
-			.. " " .. numItems
-			.. " " .. i
-			.. " " .. rec.pos
-			.. " " .. rec.name
-			.. " " .. class
-			.. " " .. rec.local_time
-			.. " " .. rec.server_time
-			.. " " .. rank
-			.. " " .. rec.percent
-			.. " " .. name2
-			.. " " .. rec.comment;
-
-		EkWaitList_SendWhisper(msg, toName, nil);
-	end
-end
-
-function EkWaitList_Whisper_SentList_Receive_Msg_WD(fromName, version, data)
-	-- ----------
-	-- Parse an incoming "WD" message (contains wait list data).
-	--
-	-- fromName -- The name of the person the message is from.
-	-- version -- The version number of the message.
-	-- data -- The remainder of the message.
-	-- ----------
-	local pos1, pos2, numItems, num, pos, name, class, local_time, server_time, rank, percent, name2, comment;
-	local locClass, classes;
-	local rec = {};
-
-	-- If we already have a wait list being built, or waiting to be used...
-	if (EkWaitList_SentList_WaitList) then
-		-- If the person that sent this message is not the one that started the temp wait list...
-		if (EkWaitList_SentList_From ~= fromName) then
-			return;
-		end
-		-- If we have already received as many messages as we are supposed to...
-		if (EkWaitList_SentList_Count <= 0) then
-			return;
-		end
-	end
-
-	if (version == "1") then
-		pos1, pos2, numItems, num, pos, name, class, local_time, server_time, rank, percent, name2, comment = 
-			string.find(data, "^(%d+) (%d+) (%d+) (%S+) (%d+) (%d+) (%d+) (%S+) (%S+) (%S+)%s*(.*)$");
-
-		if (not pos1) then
-			return;
-		end
-
-		numItems = tonumber(numItems);
-		num = tonumber(num);
-		pos = tonumber(pos);
-
-		class = tonumber(class);
-		if (not class) then
-			class = 1;  -- The "Unknown" class
-		end
-
-		-- Convert non-localized numeric class into localized version.
-		locClass = nil;
-		classes = EkWaitList_ClassList;
-		for c = 1, #classes do
-			if (classes[c]["id"] == class) then
-				locClass = classes[c]["name"];
-				break;
-			end
-		end
-		if (not locClass) then
-			-- Use the "Unknown" class.
-			locClass = classes[1]["name"];
-		end
-
-		local_time = tonumber(local_time);
-		server_time = tonumber(server_time);
-
-		-- Test for no rank.
-		if (rank == "-") then
-			rank = nil;
-		else
-			rank = tonumber(rank);
-		end
-
-		percent = tonumber(percent);
-
-		-- Test for no name2.
-		if (name2 == "*") then
-			name2 = "";
-		end
-	else
-		-- Unknown version
-		return;
-	end
-
-	if (not numItems or numItems == 0) then
-		return;
-	end
-
-	if (not num or num == 0) then
-		return;
-	end
-
-	if (not pos) then
-		pos = 1;
-	end
-
-	if (not local_time) then
-		local_time = time();
-	end
-
-	if (not server_time) then
-		server_time = time();
-	end
-
-	if (not percent) then
-		percent = 0;
-	end
-
-	rec.pos = pos;
-	rec.name = name;
-	rec.class = locClass;
-	rec.local_time = local_time;
-	rec.server_time = server_time;
-	rec.rankIndex = rank;
-	rec.percent = percent;
-	rec.altname = name2;
-	rec.comment = comment;
-
-	-- If we haven't started a temp wait list yet, and this is the first record...
-	if (not EkWaitList_SentList_WaitList and num == 1) then
-		-- Start a new temporary wait list.
-		EkWaitList_SentList_WaitList = {};
-		EkWaitList_SentList_From = fromName;
-		EkWaitList_SentList_Timer = EkWaitList_SentList_TimerDefault;
-		EkWaitList_SentList_Count = numItems;
-	end
-
-	-- If we still have some records to read...
-	if (EkWaitList_SentList_WaitList and EkWaitList_SentList_Count > 0) then
-
-		-- Add this record to the temp wait list
-		tinsert(EkWaitList_SentList_WaitList, rec);
-
-		-- One less record to read.
-		EkWaitList_SentList_Count = EkWaitList_SentList_Count - 1;
-
-		if (EkWaitList_SentList_Count <= 0) then
-			-- This should be the last item in the list.
-
-			-- Set flag so that a prompt window will ask user if they want to use the wait list.
-			if (EkWaitList_PromptFrame_Mode ~= EkWaitList_PROMPT_WAITLIST_SENT) then
-				EkWaitList_ShowPrompts[EkWaitList_PROMPT_WAITLIST_SENT] = 1;
-			end
-
-			-- Turn off the WD message timeout countdown timer.
-			EkWaitList_SentList_Timer = nil;
-		end
-	end
+	EkWaitList_Sync.SendList(tellName);
 end
 
 function EkWaitList_Whisper_SentList_ReplaceWaitList()
@@ -7735,7 +7347,7 @@ function EkWaitList_Whisper_SentList_ReplaceWaitList()
 	-- Clear the wait list and copy the new data into it.
 	EkWaitList_WaitList = {};
 
-	for i = 1, #EkWaitList_SentList_WaitList do
+	for i = 1, #(EkWaitList_SentList_WaitList or {}) do
 		rec = EkWaitList_SentList_WaitList[i];
 		newRec = {};
 
@@ -7760,101 +7372,4 @@ function EkWaitList_Whisper_SentList_Reset()
 	-- ----------
 	EkWaitList_SentList_WaitList = nil;
 	EkWaitList_SentList_From = nil;
-	EkWaitList_SentList_Timer = nil;
-	EkWaitList_SentList_Count = 0;
 end
-
--- ----------
--- EkCheck interface routines.
--- ----------
-
-function EkWaitList_EkCheck_CreateTooltipText(index, total, data)
-	-- ----------
-	-- User moved pointer over a line in the list.
-	--
-	-- index -- position of the item in the list
-	-- total -- number of items in the list
-	-- data -- Array of data
-	--
-	-- 	data[]
-	-- 	---------------
-	-- 	[1] == EkCheck: Player name
-	-- 	[2] == EkCheck: Uppercase english class string (ie. non-localized) (eg. "PRIEST")
-	-- 	[3] == EkCheck: 0==Addon not loaded, 1==Addon loaded.
-	-- 	[4] == EkCheck: 0==Player has not responded to the check, 1==Player has responded to the check.
-	-- 	[5] == EkCheck: Player class (localized)
-	-- 	[6] to [10] == EkCheck: Reserved
-	--
-	-- 	[11] == EkWaitList: Version string
-	--
-	-- Returns:
-	--	a) nil -- if no tooltip should be generated.
-	--	b) String containing text to appear in the tooltip.
-	-- ----------
---	local text;
---	local white = "|c00FFFFFF";
---	return text;
-
-	return nil;
-end
-
-function EkWaitList_EkCheck_CreateResponse(data)
-	-- ----------------
-	-- Create addon specific portion of response string.
-	--
-	-- data -- Array of data provided by EkCheck.
-	--
-	-- 	data[]
-	-- 	--------
-	-- 	[1] == Name of the player that initiated the check.
-	-- 	[2] == Name of the addon being checked for.
-	--
-	-- Returns:
-	-- 	a) nil or "" == No addon specific response string.
-	--	b) Addon specific response string.
-	-- ----------------
-	local resp;
-
-	-- Version
-	resp = "v" .. EkWaitList_Version;
-
-	-- Return the response string.
-	return resp;
-end
-
-function EkWaitList_EkCheck_ParseResponse(text, data)
-	-- ----------------
-	-- Parse response text.
-	--
-	-- text -- The addon specific portion of the response.
-	-- data -- Array of data provided by EkCheck.
-	--
-	-- 	data[]
-	-- 	---------------
-	-- 	[1] == Player name
-	-- 	[2] == Uppercase english class string (ie. non-localized) (eg. "PRIEST")
-	-- 	[3] == 0==Addon not loaded, 1==Addon loaded.
-	-- 	[4] == 0==Player has not responded to the check, 1==Player has responded to the check.
-	-- 	[5] == Player class (localized)
-	--
-	-- Returns:
-	--	a) nil -- Invalid response
-	--      b) Array containing addon specific data (to be used for the check window, tooltip, etc).
-	-- ----------------
-	local strgmatch = string.gmatch or string.gfind;
-	local msg;
-	local version;
-
-	version = "?";
-
-	msg = strlower(text);
-
-	for k, v in strgmatch(msg, "(%a)(%S+)") do
-		if (k == "v") then
-			version = v;
-		end
-	end
-
-	return { version };
-end
-

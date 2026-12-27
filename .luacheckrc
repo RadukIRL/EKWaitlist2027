@@ -1,4 +1,4 @@
--- luacheck config for EkWaitList (WoW Lua 5.1). Run: luacheck Compat.lua localization.lua EkWaitList.lua MinimapButton.lua Rotation.lua Sync.lua
+-- luacheck config for EkWaitList (WoW Lua 5.1). Run: luacheck Compat.lua localization.lua EkWaitList.lua MinimapButton.lua Rotation.lua Sync.lua Names.lua Attendance.lua
 std = "lua51"
 max_line_length = false
 unused = false
@@ -17,12 +17,13 @@ read_globals = {
 	"PlaySound", "SOUNDKIT", "ReloadUI", "UIDropDownMenu_AddButton", "UIDropDownMenu_Initialize",
 	"UIDropDownMenu_SetSelectedID", "UIDropDownMenu_SetText", "UIDropDownMenu_SetWidth",
 	"UIParent", "UISpecialFrames", "UnitExists", "UnitName", "WhoFrameEditBox",
-	"C_GuildInfo", "C_FriendList", "C_PartyInfo", "C_ChatInfo", "C_CVar", "C_EventUtils",
+	"GetNormalizedRealmName", "GetRealmName", "RegionalUniqueNamesEnabled", "UNKNOWNOBJECT", "UnitFactionGroup", "C_Club", "IsInGroup", "LE_PARTY_CATEGORY_INSTANCE", "C_GuildInfo", "C_FriendList", "C_PartyInfo", "C_ChatInfo", "C_CVar", "C_EventUtils",
 	"ChatFrameUtil", "issecretvalue", "WOW_PROJECT_ID", "WOW_PROJECT_MAINLINE", "WOW_PROJECT_CAMELOT",
 	"GetCVar", "SetCVar", "GuildRoster", "SetGuildRosterShowOffline", "GetGuildRosterShowOffline",
-	"SendWho", "InviteUnit", "InviteByName", "ChatFrame_SendTell", "SendChatMessage",
+	"SendWho", "InviteUnit", "ChatFrame_SendTell", "SendChatMessage",
 	"ChatFrame_AddMessageEventFilter", "Minimap", "CreateFrame", "GameFontNormal", "GetCursorPosition",
 	"LOCALIZED_CLASS_NAMES_MALE", "CLASS_SORT_ORDER", "C_CreatureInfo",
 	"GetServerTime", "UnitInRaid", "UnitInParty", "UnitGroupRolesAssigned", "BACKDROP_DIALOG_32_32", "Ambiguate", "GetTime", "EkCanOfficerChat",
-	"EkCheck_RegisterAddon", "EkImport_Get_Attendance1", "EkImport_Get_ImportDate", "EkImport_UIPercent",
+	"GetInstanceInfo", "C_DateAndTime", "InCombatLockdown", "GetAverageItemLevel", "NotifyInspect", "CanInspect", "ClearInspectPlayer",
+	"C_PaperDollInfo", "InspectFrame", "UnitIsUnit", "UnitIsConnected", "UnitGUID",
 }

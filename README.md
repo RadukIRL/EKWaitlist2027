@@ -3,12 +3,18 @@
 An update of **EkWaitList**, a raid wait-list add-on. One codebase loads on
 both retail World of Warcraft (Midnight 12.1.x) and World of Warcraft: Forever
 (1.60.x). The original features work as before, and fixes and new features
-are listed below. The original documentation follows after them.
+are listed below. The original 2006 documentation follows after them; where the
+two differ, the newer sections are right.
+
+**Helping to test 12.1.8?** Start with [Testing this version](#testing-this-version).
 
 ## Credits
 
 - **Dargen** (guild Eternal Keggers, server Norgannon): original author of EkWaitList.
 - **'Q'** (guild Undead and Fabulous, server Crushridge).
+- **Tandarg** published EkWaitList on CurseForge (2012), along with
+  EkRaidAttendance, EkInspect and EkBomb:
+  <https://www.curseforge.com/members/tandarg/projects>.
 - **Maddiefayee** (Maddie) continued it at <https://github.com/Maddiefayee/EkWaitlist>
   (Demon Hunter class support, fixes). This repository is seeded from that
   repository, with its full history kept.
@@ -23,7 +29,7 @@ until they agree to license it.
 
 ## Install
 
-1. Download **EKWaitlist2027-<version>.zip** from the
+1. Download `EKWaitlist2027-12.1.8.zip` from the
    [latest release](https://github.com/RadukIRL/EKWaitlist2027/releases/latest).
    Don't use Code > Download ZIP: that zip's folder is named
    `EKWaitlist2027-master` and the game will not load it.
@@ -61,6 +67,42 @@ add-on's saved file, so this copy can't be done from inside the game.
 from the committed files with `git archive`. The zip holds one top folder,
 `EKWaitlist2027`, and leaves out the tools and lint config.
 
+## Testing this version
+
+**Get the right version.** Install 12.1.8 from the
+[latest release](https://github.com/RadukIRL/EKWaitlist2027/releases/latest).
+The title bar of the window shows the version.
+
+**Before you start**
+
+- Update everyone who shares a list or attendance: 12.1.8 does not share with 12.1.7.
+- With the game closed, back up
+  `WTF\Account\<ACCOUNT>\SavedVariables\EKWaitlist2027.lua`.
+- Type `/console scriptErrors 1` so that errors show on screen.
+
+**What to try**
+
+| # | Who | Do this | Expect |
+|---|---|---|---|
+| 1 | Anyone | Log in, open and move the window, `/reload` | No errors; the title says 12.1.8, the Attendance panel is under Next up, and the window stays where you put it |
+| 2 | Anyone | Change some options, `/reload` | They stay as you set them |
+| 3 | Two officers, on different realms if you can | Each adds a different player; wait 15 seconds | Both see both players, with the right names |
+| 4 | Officer | Turn on whisper commands in the options; someone whispers `wl add`, then `wl remove` | They are added, removed, and get replies |
+| 5 | Raid leader | Leave a player on the list for a while, then click **Invite** in Next up | They are invited, leave the list on joining, and their bench time clears for every officer |
+| 6 | Raid leader | Stand near the raid in a raid instance, out of combat, for 20 minutes; then look at the Attendance panel | Everyone in the raid and on the bench is listed; mains show an item level |
+| 7 | Two officers | Compare `/ekwl attendance` a few minutes after the raid | The same numbers |
+| 8 | Two players, one not in the guild | `/ekwl sync attendance <player>`; the other accepts with the command shown | Nothing is exchanged before accepting; afterwards both have it |
+| 9 | Player without a guild | `/ekwl attendance set members everyone`, then raid | Everyone who raids with them is recorded |
+| 10 | Anyone | Use the add-on during and after a boss fight | No errors; changes are shared after the fight |
+
+On **World of Warcraft: Forever**, do 3, 4, 5 and 6 with full `First Surname`
+names, best with two players who share a first name.
+
+**Report a problem** at <https://github.com/RadukIRL/EKWaitlist2027/issues> with
+the game (retail or Forever), the add-on version, what you did, what you
+expected and what happened, and the full text of any error. Leave out private
+guild information: the page is public.
+
 ## New features
 
 ### Minimap button and opening at login
@@ -82,17 +124,76 @@ The **Next up** panel beside the window ranks the list by:
 
 1. the role the raid is short of (from assigned raid roles and your targets),
 2. owed bench time, longest first,
-3. attendance % (EkImport / EkRaidAttend data, when installed),
+3. attendance %, between players whose bench time is close (15 minutes),
 4. wait list position.
 
-Click **Invite** to invite the top name, or **Post status to guild** to post a
-line such as `Waitlist: 4 waiting, need healer`. Both need a click, as Blizzard
+Click **Invite** to invite the top name, or **Post status** to post a
+line such as `Waitlist: 4 waiting, need healer` to guild chat (raid or
+party chat if you have no guild). Both need a click, as Blizzard
 requires.
 
 Roles come from `/ekwl role <name> <tank|heal|dps|any>`, from a role word in
 the player's comment (for example "heal"), or from the class (hunters, mages,
 rogues and warlocks are dps). Set raid targets with `/ekwl need <tanks>
 <healers>` (default 2 and 4). `/ekwl bench` prints the full ranking.
+
+### Attendance, recruits and item level
+
+Raid nights are recorded by themselves. A player is present after 15 minutes in
+the raid or on the wait list, in any mix, so sitting on the bench counts as
+showing up. Attendance is nights present out of nights raided since the
+player's first night, over the last 60 days. Alts count for their main.
+
+- The **Attendance** panel under **Next up** lists everyone with their
+  attendance and item level (`*` = not in the guild). Point at a player for
+  details, click for their nights, scroll for more. The **Attendance** button at
+  the top of the window shows or hides it.
+- `/ekwl attendance` lists everyone in chat; `/ekwl attendance <name>` shows a player
+  night by night. The player tooltip shows it too, and so does the
+  **Att.%** column. That column can also show guild rank: the small button in
+  its heading switches between them.
+- **Recruits:** `/ekwl attendance track <name>` tracks someone who is not in the
+  guild. Their history stays when they join.
+- **No guild needed:** `/ekwl attendance set members everyone` tracks whoever
+  raids with you.
+- **Item level:** each main's equipped item level is read once at the start of
+  each night, so you can see it grow (`item level 610 -> 625`). The add-on
+  inspects raid members in range, out of combat. Add-ons have no internet
+  access, so it cannot be read from the web Armory. It does not affect the
+  bench order.
+
+Every rule can be changed with `/ekwl attendance set <rule> <value>`, and put
+back with `default`. Numbers can be `off`, which removes the rule.
+
+| Rule | Default | Meaning |
+|---|---|---|
+| `record` | on | Record raid nights |
+| `members` | guild | Track the guild and tracked recruits, or `everyone` who raids with you |
+| `guildshare` | 50 | % of the raid that must be guild members (only with `members guild`) |
+| `place` | raid | Only inside raid instances, or `anywhere` |
+| `matchmade` | off | Count Raid Finder and other matchmade groups |
+| `minutes` | 15 | Minutes needed to be present |
+| `bench` | on | Wait list time counts |
+| `online` | on | Guild members on the wait list must be online (this can't be seen for others) |
+| `days` | 60 | How far back nights count |
+| `nights` | 3 | Fewest nights to measure against, so one night isn't 100% |
+| `newcomers` | on | Count from a player's first night instead of all nights |
+| `reset` | 6 | Hour, realm time, at which a new night starts |
+| `ties` | 15 | Attendance decides the bench order within this many minutes of bench time; `off` = bench time only |
+| `itemlevel` | on | Read item levels |
+
+**Sync attendance** with others who have this version:
+
+- `/ekwl sync attendance officers` (default): with guild officers.
+- `/ekwl sync attendance guild`: with everyone in the guild who chose this too.
+- `/ekwl sync attendance <player>`: once, with any player, in the guild or not.
+  They are asked, and nothing is exchanged until they accept. A player on an
+  unconnected realm must be in your raid or guild.
+- `/ekwl sync attendance off`: keep it to yourself.
+
+The first two are for guilds and run by themselves. The button on the **Next
+up** panel switches them. Nothing is counted twice: each player keeps the most
+minutes anyone saw. Rules and skipped nights follow the guild's officers.
 
 ### Shared officer list
 
@@ -104,7 +205,58 @@ their changes unless they edit the same player. Removed players are remembered
 for 14 days so a removal isn't undone by an officer who was offline. Nothing
 is sent during chat lockdown (instance encounters). `/ekwl sync` shows the
 status, `/ekwl sync on|off` turns sharing on or off, and `/ekwl sync now`
-sends your list immediately. The **Next up** panel shows the sharing status.
+sends your list immediately. These are for the wait list; attendance has its
+own setting, `/ekwl sync attendance`. The **Next up** panel shows the sharing status.
+
+### Cross-realm guilds (retail) and surnames (Forever)
+
+The two games name characters differently, and EKWaitlist2027 follows each:
+
+| | Retail (Midnight) | World of Warcraft: Forever |
+|---|---|---|
+| A character is | `Bob`, or `Bob-Area52` when on another realm | `Bob Smith` (no realms; first names repeat) |
+| Short name typed | your realm first, else the only guild member called Bob | the only guild member with that first name |
+| Several match | you are asked for the full name | you are asked for the full name |
+
+- Officers on different realms see the same people: names are sent complete.
+- A main name in a guild note (`[Bob]`) is looked up on the alt's realm first,
+  then across the guild. On Forever write `[Bob Smith]` if two Bobs are in the guild.
+- Saved lists stay correct when you log in to a character on another realm.
+- **One list per guild.** Saved data is account-wide, so the list and bench
+  history are put away when you log in to a character in another guild and
+  brought back when you return. A list is never sent to the wrong guild.
+  A character without a guild uses the list you used last.
+- Officers must all update to 12.1.8: it does not share lists with 12.1.7,
+  which did not send realms.
+
+## Commands
+
+`/ekwl` and `/ekwaitlist` are the same. Every command below is run by the
+tests in `tests/`.
+
+| Command | What it does |
+|---|---|
+| `/ekwl` | Open or close the window |
+| `/ekwl add` | Open the add-a-player window |
+| `/ekwl add <name>` | Add a player |
+| `/ekwl remove <name>` | Remove a player |
+| `/ekwl who [channel]` (also `ann`, `announce`) | Announce the list: guild, officer, party, raid, say, yell, reply, or a channel name or number; guild if omitted |
+| `/ekwl bench` | Bench ranking |
+| `/ekwl attendance [name]` (also `att`) | Attendance and item level of everyone, or one player |
+| `/ekwl attendance track <name>` | Track a recruit outside the guild |
+| `/ekwl attendance add <name>` | Credit a player for tonight |
+| `/ekwl attendance skip` | Don't count tonight (again: count it) |
+| `/ekwl attendance rules`, `set <rule> <value/off/default>` | Show or change the rules; `set default` resets all |
+| `/ekwl sync attendance <officers/guild/off/player>` | Sync attendance |
+| `/ekwl role <name> <tank/heal/dps/any>` | Set a player's role |
+| `/ekwl need <tanks> <healers>` | Raid role targets |
+| `/ekwl sync [on/off/now]` | Officer sharing status, on, off, send now |
+| `/ekwl minimap`, `/ekwl autoopen` | Show or hide the button; open at login |
+| `/ekwl reset`, `/ekwl rui` | Reset the window position; reload the UI |
+| `/ekwl help` (also `?`) | List the commands |
+
+Whispered to you by players, once turned on in the options (off by default):
+`wl` (help), `wl who`, `wl add [name]`, `wl main`, `wl remove`, `wl status [text]`.
 
 ## Fixes
 
@@ -132,15 +284,15 @@ sends your list immediately. The **Next up** panel shows the sharing status.
   The old replacement of `ChatFrame_MessageEventHandler` relied on a function
   the current chat code no longer has.
 - **Chat lockdown.** Whisper commands are ignored while chat is locked down
-  (secret values in instance encounters), instead of erroring.
+  (secret values in instance encounters), instead of erroring. Replies wait
+  until the lockdown ends.
 - **Removed templates replaced:** `OptionsCheckButtonTemplate` became
   `UICheckButtonTemplate`, `TabButtonTemplate` became
   `PanelTopTabButtonTemplate`, `CharacterFrameTabButtonTemplate` became
   `PanelTabButtonTemplate`, and the `<Backdrop>` element became
   `BackdropTemplate`.
 - `PlaySound` now uses `SOUNDKIT` IDs.
-- The removed `PARTY_MEMBERS_CHANGED` event is only registered where it
-  still exists.
+- The `PARTY_MEMBERS_CHANGED` event, which the game removed, is no longer used.
 - Announcements to say, yell, emote or a channel are sent right away instead
   of through the whisper queue, because those chat types need a key press or
   click.
@@ -151,7 +303,14 @@ Checked without the game: Lua syntax and lint (luacheck) on every file and
 every XML script, the XML structure, the class list on retail and Forever,
 and the shared list (two simulated officers, merges, non-officer senders).
 
-Seen working in game (retail): the add-on loads and its window shows.
+Run `lua5.1 tests/run.lua` for the automated tests. They load the real add-on
+files into emulated retail and Forever clients and cover names, several
+officers on different realms, bench fairness, attendance and its rules, item
+level, syncing, every command and every list button. They show the logic is right given how the clients are documented to
+behave; they are not the clients themselves.
+
+Seen working in game (retail, 12.1.7): the add-on loads and its window shows.
+12.1.8 has not been run in either game yet.
 
 Not yet tested in game:
 
@@ -159,12 +318,23 @@ Not yet tested in game:
 - turning options off, and the movable window keeping its position,
 - whisper commands, hiding them from chat, and behavior in chat lockdown,
 - inviting, /who lookups and announcements,
-- the Next up panel, bench clocks, Invite and Post status to guild,
+- the Next up panel, bench clocks, Invite and Post status,
+- recording a raid night, reading item levels by inspecting, and syncing attendance,
 - sharing between two officers in a real guild,
-- anything on World of Warcraft: Forever beyond loading.
+- anything on World of Warcraft: Forever beyond loading. Check first: inviting
+  and whispering a "First Surname" name, and `/ekwl role First Surname tank`,
+- sending the list to one player.
 
 ## Changelog
 
+- **12.1.8** (2026-12-27): cross-realm guilds on retail and surnames on
+  Forever; one list per guild; bench time is no longer lost when an officer
+  logs in, and playing clears it for every officer; role changes are shared;
+  announcements say why they can't be sent (encounter, not in a raid, rank);
+  sending the list to a player uses addon messages instead of chat whispers;
+  removed the EkCheck hooks and other unused code; automated tests;
+  attendance and item level tracking built in (replaces EkImport), with rules
+  you can change, recruits, use without a guild, and Sync attendance.
 - **12.1.7** (2026-12-24): renamed to EKWaitlist2027 with a release zip;
   fair bench rotation and Next up panel; shared officer list; movable window
   keeps its position; minimap button, opening at login and EK icon; checkbox
@@ -176,6 +346,9 @@ Not yet tested in game:
 * * * * *
 
 EkWaitList - A World of Warcraft addon
+
+This is the original documentation, kept for the options and whisper commands
+it explains. Lines that no longer hold have been corrected.
 
 Addon: **EkWaitList**
 Author: Dargen
@@ -205,20 +378,14 @@ notes to allow people to whisper from either their main or alternate
 characters, and remove the correct player from the wait list when they
 join a party/raid.
 
-The addon allows you to send (via whispers) a copy of the wait list data
+The addon allows you to send a copy of the wait list data
 to someone else that also has EkWaitList installed. The main purpose for
 this is to provide a way for the wait list to be given to someone else
 when the person currently in charge of the wait list has to leave.
 
 The only person that has to have the addon installed is the person in
-charge of the wait list. EkWaitList does not use a communcations
-channel, nor does it track whether a player is online/offline or what
-zone they are in.
-
-If you have the EkRaidAttend addon installed, then EkWaitList can
-provide the names of the people on the wait list to EkRaidAttend so that
-it can record their names in attendance lists. EkRaidAttend is not
-required to run EkWaitList.
+charge of the wait list (officers who share the list or attendance each
+need it).
 
 NOTE: The game does not save any addon information until you logout or
 reload your user interface. This is the case for every addon that you
@@ -230,7 +397,7 @@ following command: /ekwaitlist rui
 
 * * * * *
 
-**Command summary:**
+**Command summary:** (see [Commands](#commands) for the full, current list)
 
 You can use either **/ekwl**, or **/ekwaitlist**, to begin any of these
 commands:
@@ -264,6 +431,7 @@ EkWaitList options windows.
 -   **wl add &ltname\>** -- Add one of your characters to the wait list.
 -   **wl main** -- Add your main character to the wait list.
 -   **wl remove** -- Remove yourself from the wait list.
+-   **wl status [text]** -- Show your status text, or change it.
 
 Some examples:
 
@@ -366,9 +534,10 @@ also configure whether or not you will see the incoming and outgoing
 wait list whispers in your chat window.
 
 You can send a copy of your wait list to someone else by using the
-**"Send"** button on the wait list window. The information is sent via
-whispers to the person you specify. The person you send the wait list to
-should also have the EkWaitList addon installed.
+**"Send"** button on the wait list window. The information is sent in the
+background, not as chat whispers, and the other person is asked whether to
+use it. They need the same version of the addon. A player on an unconnected
+realm must be in your raid or guild.
 
 You can use the **"Announce"** button to tell everyone in a chat channel
 who is on the wait list. The names can be send to guild chat, officer
