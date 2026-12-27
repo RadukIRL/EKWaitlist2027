@@ -42,7 +42,7 @@ EkWaitList_Sync = {};
 local Y = EkWaitList_Sync;
 
 EkWaitList_GuildOwner = nil; -- Saved: { club, name } of the guild the current list belongs to.
-EkWaitList_GuildStash = {};  -- Saved: { owner, list, bench, sync, attend, rules } for each other guild.
+EkWaitList_GuildStash = {};  -- Saved: { owner, list, bench, sync, attend, rules, meta } for each other guild.
 
 local Names = EkWaitList_Names;
 local IsSecret = EkWaitList_Compat.IsSecret;
@@ -122,7 +122,7 @@ function Y.CheckGuild()
 		EkWaitList_Rotation.Pause();
 		table.insert(EkWaitList_GuildStash, {
 			owner = owner, list = EkWaitList_WaitList, bench = EkWaitList_Bench, sync = EkWaitList_SyncData,
-			attend = EkWaitList_Attendance, rules = EkWaitList_AttendRules,
+			attend = EkWaitList_Attendance, rules = EkWaitList_AttendRules, meta = EkWaitList_AttendMeta,
 		});
 		local new = {};
 		for i, s in ipairs(EkWaitList_GuildStash) do
@@ -133,7 +133,8 @@ function Y.CheckGuild()
 		end
 		EkWaitList_WaitList, EkWaitList_Bench, EkWaitList_SyncData = new.list or {}, new.bench or {}, new.sync;
 		EkWaitList_Attendance, EkWaitList_AttendRules = new.attend or {}, new.rules or {};
-		EkWaitList_Attend.Changed();
+		EkWaitList_AttendMeta = new.meta or {};
+		EkWaitList_Attend.Reset();
 		wipe(inbound);
 		wipe(queue);
 		pendingSend = nil;
@@ -382,7 +383,7 @@ local function CanSend(channel, attend)
 	-- A list sent to one player does not depend on guild sharing.
 	if (channel == "GUILD" or channel == "OFFICER") then
 		if (attend) then
-			return EkWaitList_AttendSync ~= "off" and Y.CheckGuild();
+			return (attend == "file" or EkWaitList_AttendSync ~= "off") and Y.CheckGuild();
 		end
 		return EkWaitList_SyncEnabled == 1 and Y.CheckGuild();
 	end
@@ -476,6 +477,22 @@ function Y.SendAttend(kind, payload, target)
 	return true;
 end
 
+function Y.SendFile(kind, payload, target, channel)
+	-- Send a whole attendance record. Everything else goes ahead of it.
+	-- Returns the number of messages, or nil and why it can't be sent.
+	for i = 1, #queue do
+		if (queue[i].attend == "file") then
+			return nil, "Still sending the last one. Try again in a minute.";
+		end
+	end
+	if (#payload > 400 * CHUNK) then
+		return nil, "Your attendance is too large to send. Prune old nights first.";
+	end
+	local before = #queue;
+	SendChunks(kind, payload, target, not target and channel or nil, "file");
+	return #queue - before;
+end
+
 function Y.RequestSend()
 	-- Share a change that is not in the wait list itself, such as a role.
 	if (Y.IAmOfficer()) then
@@ -565,8 +582,9 @@ local function Receive(text, channel, sender)
 		EkWaitList_Print(string.format(EkWaitList_TEXT_Msg_Send_WaitList_Received, sender));
 		return;
 	end
-	-- S: shared list, L: list for one player, D / T / R: attendance digest, night, rules.
-	local attend = (kind == "D" or kind == "T" or kind == "R");
+	-- S: shared list, L: list for one player, E / N / R / F / B: attendance digest, night,
+	-- rules, whole record, answer to one. (12.1.8 used D and T, and applied them unasked.)
+	local attend = (kind == "E" or kind == "N" or kind == "R" or kind == "F" or kind == "B");
 	if (#f < 5 or not (list or attend or (kind == "L" and channel == "WHISPER"))) then
 		return;
 	end
@@ -699,6 +717,9 @@ frame:SetScript("OnUpdate", function(self, elapsed)
 			Queue("H");
 		end
 		EkWaitList_Attend.Hello();
+		if (status == "Sharing: starting") then
+			status = "Sharing: on";
+		end
 	end
 
 	-- Look for local edits every 3 seconds; send them 3 seconds later.
@@ -709,7 +730,7 @@ frame:SetScript("OnUpdate", function(self, elapsed)
 			pendingSend = t + 3;
 		end
 		for k, buf in pairs(inbound) do
-			if (t - buf.last > 60) then
+			if (t - buf.last > (string.sub(k, 1, 1) == "F" and 1200 or 60)) then  -- a boss fight can interrupt a long one
 				inbound[k] = nil;  -- incomplete transfer
 			end
 		end
@@ -722,12 +743,18 @@ frame:SetScript("OnUpdate", function(self, elapsed)
 
 	while (budget >= 1) do
 		-- The first message that may go out now; one that can't must not hold up the rest.
-		local m;
+		local m, pos;
 		for i = 1, #queue do
-			if (CanSend(queue[i].channel, queue[i].attend or queue[i].private)) then
-				m = table.remove(queue, i);
-				break;
+			if (CanSend(queue[i].channel, queue[i].private and "file" or queue[i].attend)) then
+				if (queue[i].attend ~= "file") then
+					pos = i;
+					break;
+				end
+				pos = pos or i;  -- a whole record waits for everything else
 			end
+		end
+		if (pos) then
+			m = table.remove(queue, pos);
 		end
 		if (not m) then
 			break;

@@ -204,7 +204,7 @@ end
 -- ------
 -- Saved data
 -- ------
-function N.RebaseStore(list, bench, sync, attend, from)
+function N.RebaseStore(list, bench, sync, attend, meta, from)
 	-- Rewrite short names from realm 'from' relative to the current realm.
 	local function Fix(name)
 		if (not name or name == "") then
@@ -231,14 +231,30 @@ function N.RebaseStore(list, bench, sync, attend, from)
 		e.alt = Fix(e.alt);
 	end
 	Rekey(sync and sync.entries or {});
-	for _, rec in pairs(attend or {}) do
-		for _, field in ipairs({ "m", "il", "it", "n" }) do
-			local out = {};
-			for key, value in pairs(rec[field] or {}) do
-				out[string.lower(Fix(key))] = (field == "n") and Fix(value) or value;
+	local function RekeyFile(nights, cuts)
+		local fixed = {};
+		for _, rec in pairs(nights or {}) do
+			for _, field in ipairs({ "m", "il", "it", "n", "e" }) do
+				local out = {};
+				for key, value in pairs(rec[field] or {}) do
+					out[string.lower(Fix(key))] = (field == "n") and Fix(value) or value;
+				end
+				rec[field] = out;
 			end
-			rec[field] = out;
 		end
+		for key, night in pairs(cuts or {}) do
+			if (key ~= "*") then
+				fixed[string.lower(Fix(key))] = night;
+				cuts[key] = nil;
+			end
+		end
+		for key, night in pairs(fixed) do
+			cuts[key] = night;
+		end
+	end
+	RekeyFile(attend, meta and meta.cuts);
+	for _, file in ipairs(meta and meta.backups or {}) do
+		RekeyFile(file.nights, file.cuts);
 	end
 end
 
@@ -251,9 +267,9 @@ function N.Login()
 	local from = EkWaitList_HomeRealm;
 	EkWaitList_HomeRealm = own;
 	if (from) then
-		N.RebaseStore(EkWaitList_WaitList, EkWaitList_Bench, EkWaitList_SyncData, EkWaitList_Attendance, from);
+		N.RebaseStore(EkWaitList_WaitList, EkWaitList_Bench, EkWaitList_SyncData, EkWaitList_Attendance, EkWaitList_AttendMeta, from);
 		for _, s in ipairs(EkWaitList_GuildStash or {}) do
-			N.RebaseStore(s.list, s.bench, s.sync, s.attend, from);
+			N.RebaseStore(s.list, s.bench, s.sync, s.attend, s.meta, from);
 		end
 		if ((EkWaitList_SendWaitListTo or "") ~= "") then
 			EkWaitList_SendWaitListTo = EkWaitList_NormalizeName(EkWaitList_SendWaitListTo, from);

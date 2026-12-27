@@ -327,25 +327,14 @@ test("attendance: secret names in an encounter don't cost credit", function()
 	local c = retail("Off-Alpha", "Alpha"); raid(c, "Off-Alpha", "Bob-Alpha"); M.run(60, c);
 	c.lockdown = true; c.group = { M.SECRET, M.SECRET }; M.run(20 * 60, c); eq(att(c, "Bob"), "33% 1/1");
 end);
-test("attendance: officers combine records across realms and time zones without double counting", function()
-	nextday(); local a, b = retail("Off-Alpha", "Alpha"), retail("Lead-Beta", "Beta", { tz = -3 * 3600 }); M.run(15, a, b);
-	raid(a, "Off-Alpha", "Lead-Beta", "Bob-Alpha"); raid(b, "Off-Alpha", "Lead-Beta", "Bob-Alpha"); M.run(25 * 60, a, b);
-	local night = a.env.EkWaitList_Attend.Night(); eq(b.env.EkWaitList_Attend.Night(), night);
-	a.group, b.group = {}, {}; M.run(120, a, b);
-	eq(att(a, "Bob"), "33% 1/1"); eq(att(b, "Bob-Alpha"), "33% 1/1"); eq(att(b, "Bob"), "0% 0/0", "the other Bob");
-	eq(b.env.EkWaitList_Attendance[night].m["bob-alpha"] <= 27, true, "not doubled");
-	local late = retail("Lead-Beta", "Beta"); M.run(60, a, late); eq(att(late, "Bob-Alpha"), "33% 1/1", "new officer catches up");
-end);
-test("attendance: a non-officer's record is ignored", function()
-	nextday(); local a, m = retail("Off-Alpha", "Alpha"), retail("Member-Beta", "Beta", { rank = 4 }); m.env.EkWaitList_Sync.IAmOfficer = function() return true; end
-	M.run(15, a, m); m:slash("attendance add Zed"); M.run(15, a, m); eq(att(a, "Zed-Beta"), "0% 0/0");
-end);
+
+
 test("command: attendance, att, <name>, add, skip", function()
 	nextday(); local a, b = retail("Off-Alpha", "Alpha"), retail("Lead-Beta", "Beta"); M.run(15, a, b);
 	a.prints = {}; a:slash("attendance"); eq(has(a.prints, "No attendance yet"), true); a:slash("attendance skip"); eq(has(a.prints, "Nothing is recorded"), true);
-	a:slash("attendance add Bob"); M.run(15, a, b); eq(att(b, "Bob-Alpha"), "33% 1/1"); a.prints = {}; a:slash("att"); eq(has(a.prints, "Bob: 33% (1 of 1 nights since"), true);
+	a:slash("attendance add Bob"); a.prints = {}; a:slash("att"); eq(has(a.prints, "Bob: 33% (1 of 1 nights since"), true);
 	a.prints = {}; a:slash("attendance bob"); eq(has(a.prints, "Bob: 33%"), true); 
-	b:slash("attendance skip"); M.run(15, a, b); eq(att(a, "Bob"), "0% 0/0", "skipped"); a:slash("attendance skip"); M.run(15, a, b); eq(att(b, "Bob-Alpha"), "33% 1/1", "counted again");
+	a:slash("attendance skip"); eq(att(a, "Bob"), "0% 0/0", "skipped"); a:slash("attendance skip"); eq(att(a, "Bob"), "33% 1/1", "counted again");
 	a.prints = {}; a:slash("attendance nobody"); eq(has(a.prints, "not in the guild"), true); a.prints = {}; a:slash("help"); eq(has(a.prints, "attendance"), true);
 end);
 test("attendance: kept per guild, and follows a change of realm", function()
@@ -355,7 +344,7 @@ test("attendance: kept per guild, and follows a change of realm", function()
 	b = retail("Lead-Beta", "Beta", { saved = saved }); M.run(2, b); eq(att(b, "Bob-Alpha"), "33% 1/1");
 end);
 test("forever: attendance with surnames is recorded and shared", function()
-	nextday(); local a, b = forever("Off Icer"), forever("Off Duty"); M.run(15, a, b); raid(a, "Off Icer", "Bob Smith"); a:slash("add Alt Stone"); M.run(20 * 60, a, b); a.group = {}; M.run(120, a, b);
+	nextday(); local a, b = forever("Off Icer"), forever("Off Duty"); M.run(15, a, b); raid(a, "Off Icer", "Bob Smith"); a:slash("add Alt Stone"); M.run(20 * 60, a, b); a.group = {}; M.run(120, a, b); eq(att(b, "Bob Smith"), "0% 0/0", "not before accepting"); b:slash("attendance updates add");
 	eq(att(b, "Bob Smith"), "33% 1/1"); eq(att(b, "Bob Jones"), "0% 0/0"); eq(att(b, "Zed Stone"), "33% 1/1", "main of the benched alt");
 	a.prints = {}; a:slash("attendance bob smith"); eq(has(a.prints, "Bob Smith: 33%"), true); a:slash("attendance add bob jones"); eq(att(a, "Bob Jones"), "33% 1/1");
 end);
@@ -395,7 +384,7 @@ test("no guild: list, attendance, item level and status work for a list of raide
 	nextday(); local c = M.NewClient({ player = "Solo-Alpha", realm = "Alpha" }); M.run(15, c); said(c, "attendance", "members everyone"); c:slash("attendance set members everyone");
 	c.ilvl = { ["Solo-Alpha"] = 640.7, ["Ann-X"] = 633.2 }; c:slash("add Benchy-Y"); eq(c:names(), "Benchy-Y"); raid(c, "Solo-Alpha", "Ann-X"); M.run(20 * 60, c);
 	eq(att(c, "Solo"), "33% 1/1"); eq(att(c, "Ann-X"), "33% 1/1"); eq(att(c, "Benchy-Y"), "33% 1/1", "bench"); said(c, "attendance", "Ann-X: 33% (1 of 1 nights since"); eq(has(c.prints, "item level 633"), true); eq(has(c.prints, "item level 640"), true);
-	c.sent = {}; c.env.EkWaitList_Rotation.PostStatus(); eq(c.sent[1][2], "RAID"); said(c, "sync attendance guild", "not in a guild"); said(c, "sync", "not in a guild");
+	c.sent = {}; c.env.EkWaitList_Rotation.PostStatus(); eq(c.sent[1][2], "RAID"); said(c, "sync attendance guild", "needs a guild"); said(c, "sync", "not in a guild");
 end);
 test("recruits: tracked by name before they join, history kept when they do", function()
 	nextday(); local c = retail("Off-Alpha", "Alpha"); M.run(3, c); said(c, "attendance add Newbie-X", "attendance track Newbie-X"); said(c, "attendance track Newbie-X", "Tracking Newbie-X"); said(c, "attendance", "Newbie-X (not in guild): 0% (not seen yet)");
@@ -410,48 +399,142 @@ test("item level: one baseline a night, mains only, not in combat or while the p
 	c.far = { ["Lead-Beta"] = true }; M.run(60, c); eq(c.inspects, nil, "out of range"); c.far = nil; M.run(60, c); eq(c.inspects, 1, "alt is not inspected"); c.ilvl["Lead-Beta"] = 650; M.run(120, c); eq(c.inspects, 1);
 	local rec = c.env.EkWaitList_Attendance[c.env.EkWaitList_Attend.Night()]; eq(rec.il["lead-beta"], 600); eq(rec.il["tank-beta"], nil);
 end);
-test("sync: officers' data stays with officers; 'guild' includes members", function()
-	nextday(); local a, m = retail("Off-Alpha", "Alpha"), retail("Member-Beta", "Beta", { rank = 4 }); M.run(15, a, m); a:slash("attendance add Bob"); M.run(20, a, m); eq(att(m, "Bob-Alpha"), "0% 0/0", "officers only");
-	said(m, "sync attendance guild", "Sync attendance: guild"); a:slash("sync attendance guild"); M.run(40, a, m); eq(att(m, "Bob-Alpha"), "33% 1/1");
-	m:slash("attendance add Zed"); M.run(20, a, m); eq(att(a, "Zed-Beta"), "33% 1/1", "member's data counts in guild mode"); said(m, "attendance skip", "Only officers"); said(m, "attendance set minutes 1", "Only officers");
-	a:slash("sync attendance officers"); m:slash("attendance add Tank"); M.run(20, a, m); eq(att(a, "Tank-Beta"), "0% 0/0"); said(a, "sync attendance off", "Sync attendance: off");
-end);
+
 test("sync: rules follow the latest officer, also at login", function()
 	nextday(); local a, b = retail("Off-Alpha", "Alpha"), retail("Lead-Beta", "Beta"); M.run(15, a, b); a:slash("attendance set minutes 25"); M.run(10, a, b); eq(b.env.EkWaitList_Attend.Rule("minutes"), 25);
 	local late = retail("Lead-Beta", "Beta"); M.run(30, a, late); eq(late.env.EkWaitList_Attend.Rule("minutes"), 25); late:slash("attendance set minutes default"); M.run(10, a, late); eq(a.env.EkWaitList_Attend.Rule("minutes"), 15);
 end);
-test("sync: both officers end up with everything either recorded alone", function()
-	nextday(); local a = retail("Off-Alpha", "Alpha"); M.run(15, a); a:slash("attendance add Bob"); nextday(); local b = retail("Lead-Beta", "Beta"); M.run(15, b); b:slash("attendance add Zed"); M.net = {}; M.run(90, a, b);
-	local sa, sb = a:save(), b:save(); a, b = retail("Off-Alpha", "Alpha", { saved = sa }), nil; b = retail("Lead-Beta", "Beta", { saved = sb }); M.run(200, a, b);
-	eq(att(a, "Bob"), "33% 1/2"); eq(att(b, "Bob-Alpha"), "33% 1/2"); eq(att(a, "Zed-Beta"), "33% 1/1"); eq(att(b, "Zed"), "33% 1/1");
-	local n = 0; M.run(100, a, b); n = #M.net; eq(n, 0, "no chatter once in sync");
-end);
-test("sync: with a player of another guild and realm, only if both agree", function()
-	nextday(); local a, b = retail("Off-Alpha", "Alpha"), M.NewClient({ player = "Solo-Gamma", realm = "Gamma" }); M.run(15, a, b); a:slash("attendance add Bob"); b:slash("attendance track Newbie-X"); b:slash("attendance add Newbie-X");
-	raid(a, "Off-Alpha", "Solo-Gamma"); raid(b, "Off-Alpha", "Solo-Gamma"); a.instance, b.instance = "none", "none"; b.prints = {}; said(a, "sync attendance Solo-Gamma", "Asked Solo-Gamma"); M.run(20, a, b);
-	eq(has(b.prints, "Off-Alpha wants to sync attendance"), true); eq(att(b, "Bob-Alpha"), "0% 0/0", "before agreeing"); eq(att(a, "Newbie-X"), "0% 0/0");
-	said(b, "sync attendance Off-Alpha", "Syncing attendance with Off-Alpha"); M.run(60, a, b); eq(att(b, "Bob-Alpha"), "33% 1/1"); eq(att(a, "Newbie-X"), "33% 1/1"); said(a, "sync attendance Off", "Sync attendance: off"); said(a, "sync attendance Off-Alpha", "That is you");
-end);
+
+
 test("send list to a player on another realm goes over the raid channel, to that player only", function()
 	local a, b, x = retail("Off-Alpha", "Alpha"), M.NewClient({ player = "Solo-Gamma", realm = "Gamma" }), M.NewClient({ player = "Other-Gamma", realm = "Gamma" }); a:slash("add Bob"); a.group = { "Off-Alpha", "Solo-Gamma", "Other-Gamma" };
 	a.env.EkWaitList_Whisper_WaitList_Send("Solo-Gamma"); M.run(10, a, b, x); eq(b.env.EkWaitList_SentList_WaitList[1].name, "Bob-Alpha"); eq(x.env.EkWaitList_SentList_WaitList, nil);
 end);
 test("forever: rules, recruits, item level and player sync with surnames", function()
 	nextday(); local a, b = forever("Off Icer"), M.NewClient({ forever = true, player = "Solo Raider" }); M.run(15, a, b); said(a, "attendance track new face", "Tracking New Face"); raid(a, "Off Icer", "New Face"); a.ilvl = { ["New Face"] = 61 }; M.run(20 * 60, a, b);
-	said(a, "attendance new face", "33% (1 of 1 nights since"); eq(has(a.prints, "item level 61"), true); a:slash("sync attendance solo raider"); M.run(10, a, b); b:slash("sync attendance off icer"); M.run(60, a, b); eq(att(b, "New Face"), "33% 1/1"); said(b, "attendance", "New Face: 33%");
+	said(a, "attendance new face", "33% (1 of 1 nights since"); eq(has(a.prints, "item level 61"), true); a:slash("sync attendance solo raider"); M.run(20, a, b); eq(b.popup ~= nil, true); b.popup.d.OnAccept(); eq(att(b, "New Face"), "33% 1/1"); said(b, "attendance", "New Face: 33%"); M.run(5, a, b); eq(has(a.prints, "Solo Raider added what they lacked"), true);
 end);
-test("Next up panel: sync button cycles officers, guild, off", function()
-	local c = retail("Off-Alpha", "Alpha"); M.run(5, c); local click = c.env.EkWaitList_NextUpAttend.scripts.OnClick;
-	click(); eq(c.env.EkWaitList_AttendSync, "guild"); click(); eq(c.env.EkWaitList_AttendSync, "off"); click(); eq(c.env.EkWaitList_AttendSync, "officers");
+
+
+
+-- ------ Managing attendance ------
+-- Everything in the record in use, as text, to see that it did not change.
+local function dump(v) if (type(v) ~= "table") then return tostring(v); end local k = {}; for key in pairs(v) do k[#k + 1] = key; end table.sort(k, function(a, b) return tostring(a) < tostring(b); end);
+	local o = {}; for _, key in ipairs(k) do local d = dump(v[key]); if (d ~= "{}") then o[#o + 1] = tostring(key) .. "=" .. d; end end return "{" .. table.concat(o, ",") .. "}"; end
+local function master(c) return dump(c.env.EkWaitList_Attendance) .. dump(c.env.EkWaitList_AttendMeta.cuts or {}); end
+local function night(c) return c.env.EkWaitList_Attend.Night(); end
+local function day(c, n) return os.date("!%m/%d", (n or night(c)) * 86400); end
+local function raidnight(c, ...) nextday(); raid(c, ...); M.run(20 * 60, c); c.group = {}; M.run(61, c); return night(c); end
+local OFFICERS = function() return retail("Off-Alpha", "Alpha"), retail("Lead-Beta", "Beta"); end
+local function panel(c) local p = c.env.EkWaitList_AttendanceFrame; c.env.EkWaitList_Attend.UpdatePanel(); return p; end
+local function press(c, text) local p = panel(c); for _, b in ipairs(p.Buttons) do if (b.shown and b.text:find(text, 1, true)) then eq(b.enabled, true, text .. " enabled"); b.scripts.OnClick(b); return; end end error("no button " .. text, 2); end
+local function pick(c, text) local p = panel(c); for _, r in ipairs(p.Rows) do if (r.Cells[1].text:find(text, 1, true)) then r.scripts.OnClick(r); return; end end error("no row " .. text, 2); end
+local function cell(c, text, n) for _, r in ipairs(panel(c).Rows) do if (r.Cells[1].text:find(text, 1, true)) then return r.Cells[n].text, r; end end end
+
+test("updates: a raid I missed is offered, changes nothing until accepted, then only adds", function()
+	nextday(); local a, b = OFFICERS(); M.run(15, a, b); raidnight(a, "Off-Alpha", "Lead-Beta", "Bob-Alpha"); a:slash("attendance remove Zed");
+	nextday(); raid(b, "Lead-Beta", "Bob-Alpha", "Zed-Beta"); M.run(20 * 60, b); local before = master(a); b.group = {}; a.prints = {}; M.run(120, a, b);
+	eq(master(a), before, "master untouched"); eq(has(a.prints, "Lead-Beta has attendance you don't: " .. day(b)), true); said(a, "attendance updates", "from Lead-Beta: 3 players"); eq(att(a, "Zed-Beta"), "0% 0/0");
+	a:slash("attendance updates add"); eq(att(a, "Zed-Beta"), "33% 1/1"); eq(att(a, "Bob"), "67% 2/2"); said(a, "attendance updates", "no updates"); a:slash("attendance revert"); eq(master(a), before, "reverted exactly");
 end);
-test("attendance panel: shows everyone, scrolls, tooltip, click, button; upgrading shows Att.% instead of rank", function()
-	nextday(); local c = retail("Off-Alpha", "Alpha", { saved = { EkWaitList_ShowRank = 1 } }); eq(c.env.EkWaitList_ShowRank, 0, "old saved setting"); M.run(5, c);
-	local p = c.env.EkWaitList_AttendanceFrame; eq(p.shown, true); eq(p.Empty.text:find("Nothing recorded") ~= nil, true); eq(p.Status.text, "Not recording");
-	c:slash("attendance track Newbie-X"); raid(c, "Off-Alpha", "Lead-Beta"); c.ilvl = { ["Lead-Beta"] = 612 }; M.run(20 * 60, c);
-	eq(p.Rows[1].Name.text .. p.Rows[1].Percent.text .. p.Rows[1].Level.text, "Lead-Beta33%612"); eq(p.Rows[3].Name.text, "* Newbie-X"); eq(p.Rows[4].Name.text, ""); eq(p.Empty.text, ""); eq(p.Status.text, "Recording");
-	c.prints = {}; p.Rows[1].scripts.OnClick(p.Rows[1]); eq(has(c.prints, "item level 612"), true); p.Rows[1].scripts.OnEnter(p.Rows[1]); p.Rows[4].scripts.OnEnter(p.Rows[4]); p.Rows[4].scripts.OnClick(p.Rows[4]);
-	for i = 1, 15 do c:slash("attendance track Extra" .. string.char(64 + i) .. "-X"); end M.run(3, c); eq(p.Status.text, "Recording, 1-12 of 18 (scroll)"); for _ = 1, 9 do p.scripts.OnMouseWheel(p, -1); end eq(p.Status.text, "Recording, 7-18 of 18 (scroll)"); for _ = 1, 9 do p.scripts.OnMouseWheel(p, 1); end eq(p.Rows[1].Name.text, "Lead-Beta");
-	c.env.EkWaitList_WaitFrame_ViewButton_OnClick(); eq(p.shown, false); c.env.EkWaitList_ShowRank = 1; local saved = c:save(); c = retail("Off-Alpha", "Alpha", { saved = saved }); eq(c.env.EkWaitList_AttendanceFrame.shown, false, "stays hidden"); eq(c.env.EkWaitList_ShowRank, 1, "own choice is kept");
+test("updates: found at login too, across realms; both directions; no chatter once settled", function()
+	nextday(); local a = retail("Off-Alpha", "Alpha"); M.run(15, a); a:slash("attendance add Bob"); nextday(); local b = retail("Lead-Beta", "Beta"); M.run(15, b); b:slash("attendance add Zed"); M.net = {}; M.run(90, a, b);
+	local sa, sb = a:save(), b:save(); a, b = retail("Off-Alpha", "Alpha", { saved = sa }), nil; b = retail("Lead-Beta", "Beta", { saved = sb }); M.run(200, a, b);
+	eq(att(a, "Zed-Beta"), "0% 0/0"); eq(att(b, "Bob-Alpha"), "0% 0/0"); a:slash("attendance updates add"); b:slash("attendance updates add"); eq(att(a, "Zed-Beta"), "33% 1/1"); eq(att(b, "Bob-Alpha"), "33% 1/2");
+	sa = a:save(); a = retail("Off-Alpha", "Alpha", { saved = sa }); a.prints = {}; M.run(100, a, b); eq(has(a.prints, "has attendance you don't"), false); M.run(60, a, b); eq(#M.net, 0);
+end);
+test("updates: two officers at the same raid aren't bothered by a minute's difference", function()
+	nextday(); local a, b = OFFICERS(); M.run(15, a, b); raid(a, "Off-Alpha", "Lead-Beta", "Bob-Alpha"); M.run(61, a); raid(b, "Off-Alpha", "Lead-Beta", "Bob-Alpha"); M.run(20 * 60, a, b); a.group, b.group = {}, {}; a.prints, b.prints = {}, {}; M.run(120, a, b);
+	eq(has(a.prints, "attendance you don't"), false); eq(has(b.prints, "attendance you don't"), false); eq(att(a, "Bob"), "33% 1/1");
+end);
+test("updates: ignored ones stay away, also after a relog; edits, removed players and deleted nights stay as they are", function()
+	nextday(); local a, b = OFFICERS(); M.run(15, a, b); local n = raidnight(b, "Lead-Beta", "Bob-Alpha", "Zed-Beta"); a:slash("attendance updates"); M.run(200, a, b); said(a, "attendance updates", "from Lead-Beta"); a:slash("attendance updates ignore"); said(a, "attendance updates", "no updates");
+	local sa, sb = a:save(), b:save(); a = retail("Off-Alpha", "Alpha", { saved = sa }); b = retail("Lead-Beta", "Beta", { saved = sb }); M.run(120, a, b); said(a, "attendance updates", "no updates");
+	n = raidnight(b, "Lead-Beta", "Bob-Alpha", "Zed-Beta"); a:slash("attendance updates"); M.run(200, a, b); a:slash("attendance updates add"); eq(att(a, "Bob"), "33% 1/1", "only the second night"); said(a, "attendance edit Bob " .. day(a, n) .. " absent", "absent"); a:slash("attendance remove Zed"); local before = master(a);
+	sb = b:save(); b = retail("Lead-Beta", "Beta", { saved = sb }); M.run(120, a, b); said(a, "attendance updates", "no updates"); eq(master(a), before); a:slash("attendance delete " .. day(a, n)); sb = b:save(); b = retail("Lead-Beta", "Beta", { saved = sb }); M.run(120, a, b); said(a, "attendance updates", "no updates"); eq(att(a, "Lead-Beta"), "0% 0/0");
+end);
+test("updates: an officer with an empty record is offered everything", function()
+	nextday(); local a = retail("Off-Alpha", "Alpha"); M.run(15, a); raidnight(a, "Off-Alpha", "Bob-Alpha"); raidnight(a, "Off-Alpha", "Bob-Alpha"); local b = retail("Lead-Beta", "Beta"); M.run(200, a, b); eq(#b.env.EkWaitList_Attend.Updates(), 2); eq(next(b.env.EkWaitList_Attendance), nil); b:slash("attendance updates add"); eq(att(b, "Bob-Alpha"), "67% 2/2");
+end);
+test("updates: only officers' unless set to guild; off means none", function()
+	nextday(); local a, m = retail("Off-Alpha", "Alpha"), retail("Member-Beta", "Beta", { rank = 4 }); m:slash("sync attendance updates guild"); M.run(15, a, m); raidnight(m, "Member-Beta", "Bob-Alpha"); M.run(90, a, m); said(a, "attendance updates", "no updates");
+	said(a, "sync attendance updates guild", "updates: guild"); M.run(120, a, m); said(a, "attendance updates", "from Member-Beta"); eq(att(a, "Bob"), "0% 0/0"); a:slash("attendance updates ignore"); said(a, "sync attendance updates off", "updates: off");
+	raidnight(m, "Member-Beta", "Zed-Beta"); M.run(90, a, m); said(a, "attendance updates", "no updates"); said(m, "attendance set minutes 1", "Only officers");
+end);
+test("send: add, replace, decline; nothing changes before the answer; sender hears back", function()
+	nextday(); local a, b = OFFICERS(); M.run(15, a, b); raidnight(a, "Off-Alpha", "Bob-Alpha"); M.run(60, a, b); b:slash("attendance updates ignore"); raidnight(b, "Lead-Beta", "Zed-Beta"); M.run(60, a, b);
+	a:slash("attendance updates ignore"); local before = master(b); said(a, "sync attendance officers", "1 nights, 2 players"); M.run(30, a, b); eq(master(b), before); eq(b.popup.text:find("Off%-Alpha sent you") ~= nil, true); eq(b.popup.d.button3, "Replace mine");
+	b.popup.d.OnCancel(nil, nil, "override"); eq(has(b.prints, "Declined"), false); b.popup.d.OnCancel(nil, nil, "clicked"); M.run(5, a, b); eq(master(b), before, "declined"); eq(has(a.prints, "Lead-Beta declined"), true);
+	a:slash("sync attendance officers"); M.run(30, a, b); b.popup.d.OnAccept(); eq(att(b, "Bob-Alpha"), "33% 1/2"); eq(att(b, "Zed"), "33% 1/1", "kept"); b:slash("attendance revert 1"); eq(master(b), before);
+	a:slash("sync attendance officers"); M.run(30, a, b); b.popup.d.OnAlt(); eq(att(b, "Bob-Alpha"), "33% 1/1"); eq(att(b, "Zed"), "0% 0/0", "replaced"); M.run(5, a, b); eq(has(a.prints, "Lead-Beta now uses"), true); b:slash("attendance revert 1"); eq(master(b), before, "exactly as before");
+end);
+test("send: my edits, removed players and deleted nights go along with the whole record", function()
+	nextday(); local a, b = OFFICERS(); M.run(15, a, b); local n1 = raidnight(a, "Off-Alpha", "Bob-Alpha", "Zed-Beta"); local n2 = raidnight(a, "Off-Alpha", "Bob-Alpha"); a:slash("attendance updates"); b:slash("attendance updates"); M.run(200, a, b); b:slash("attendance updates add"); eq(att(b, "Bob-Alpha"), "67% 2/2");
+	a:slash("attendance remove Zed"); a:slash("attendance edit Bob " .. day(a, n1) .. " absent"); a:slash("attendance delete " .. day(a, n2)); a:slash("sync attendance guild"); M.run(30, a, b); b.popup.d.OnAlt(); eq(att(b, "Zed"), "0% 0/0"); eq(att(b, "Bob-Alpha"), "0% 0/0"); eq(att(b, "Off-Alpha"), "33% 1/1");
+	eq(b.env.EkWaitList_Attendance[n2].gone, true); eq(b.env.EkWaitList_Attendance[n1].e["bob-alpha"], true);
+end);
+test("send: only the chosen raids; 'replace' then touches only those", function()
+	nextday(); local a, b = OFFICERS(); b:slash("sync attendance updates off"); M.run(15, a, b); local n = {}; for i = 1, 3 do n[i] = raidnight(a, "Off-Alpha", "Bob-Alpha"); end nextday(); b:slash("attendance add Zed"); local own = night(b); b:slash("attendance edit Tank " .. day(b, own) .. " present");
+	said(a, "sync attendance Lead-Beta " .. day(a, n[1]) .. " " .. day(a, n[3]), "2 nights, 2 players"); M.run(30, a, b); eq(b.popup.d.button3, "Replace these"); b.popup.d.OnAlt(); eq(b.env.EkWaitList_Attendance[n[2]], nil, "not sent"); eq(b.env.EkWaitList_Attendance[n[3]].m["bob-alpha"] >= 15, true); eq(att(b, "Zed"), "33% 1/1", "own night kept");
+	said(a, "sync attendance officers 1/99", "There is no raid night");
+end);
+test("send: who may send, and only one answer at a time", function()
+	nextday(); local a, b, m = retail("Off-Alpha", "Alpha"), retail("Lead-Beta", "Beta"), retail("Member-Beta", "Beta", { rank = 4 }); M.run(15, a, b, m); said(a, "sync attendance officers", "no attendance to send"); a:slash("attendance add Bob"); m:slash("attendance add Zed"); said(m, "sync attendance guild", "Only officers");
+	m.env.EkWaitList_Sync.IAmOfficer = function() return true; end; m:slash("sync attendance guild"); M.run(20, a, b, m); eq(b.popup, nil, "a member can't push to the guild"); a:slash("sync attendance officers"); said(a, "sync attendance officers", "Still sending"); M.run(20, a, b, m);
+	eq(b.popup ~= nil, true); eq(m.popup, nil, "officer channel"); m:slash("sync attendance Lead"); M.run(20, a, b, m); eq(has(b.prints, "Answer Off-Alpha's first"), true); b:slash("attendance offer decline"); said(b, "attendance offer add", "No one has sent"); said(a, "sync attendance Off-Alpha", "That is you");
+end);
+test("send: with a player of another guild and realm", function()
+	nextday(); local a, b = retail("Off-Alpha", "Alpha"), M.NewClient({ player = "Solo-Gamma", realm = "Gamma" }); M.run(15, a, b); b:slash("attendance track Newbie-X"); b:slash("attendance add Newbie-X"); raid(a, "Off-Alpha", "Solo-Gamma"); raid(b, "Off-Alpha", "Solo-Gamma"); a.instance, b.instance = "none", "none";
+	b:slash("sync attendance Off-Alpha"); M.run(20, a, b); eq(att(a, "Newbie-X"), "0% 0/0"); a:slash("attendance offer"); a.popup.d.OnAccept(); eq(att(a, "Newbie-X"), "33% 1/1"); M.run(5, a, b); eq(has(b.prints, "Off-Alpha added what they lacked"), true);
+end);
+test("versions: two accepts by mistake can both be undone, mid-raid minutes are kept, and going back is reversible", function()
+	nextday(); local a, b = OFFICERS(); b:slash("sync attendance updates off"); a:slash("sync attendance updates off"); M.run(15, a, b); a:slash("attendance add Bob"); b:slash("attendance add Zed"); nextday(); raid(b, "Lead-Beta", "Tank-Beta"); M.run(10 * 60, a, b); local first = dump(b.env.EkWaitList_Attendance[night(b) - 1]);
+	for i = 1, 2 do a:slash("sync attendance officers"); M.run(30, a, b); b.popup.d.OnAlt(); eq(att(b, "Zed"), "0% 0/0"); end M.run(10 * 60, a, b); eq(att(b, "Tank"), "33% 1/1", "the raid in progress is kept in the new record too"); said(b, "attendance versions", "2: ");
+	b:slash("attendance revert 2"); eq(dump(b.env.EkWaitList_Attendance[night(b) - 1]), first); eq(att(b, "Zed"), "33% 1/2"); eq(att(b, "Tank"), "33% 1/1", "20 minutes, though the mistake was in between"); b:slash("attendance revert 2"); eq(att(b, "Zed"), "0% 0/0", "swapped back"); b:slash("attendance revert 2");
+	local saved = b:save(); b = retail("Lead-Beta", "Beta", { saved = saved }); M.run(3, b); eq(#b.env.EkWaitList_AttendMeta.backups, 2, "kept over a relog"); b:slash("attendance clear"); eq(att(b, "Zed"), "0% 0/0"); b:slash("attendance revert 1"); eq(att(b, "Zed"), "33% 1/2"); said(b, "attendance revert 7", "no such version");
+end);
+test("versions follow a change of realm, and stay with their guild", function()
+	nextday(); local a = retail("Off-Alpha", "Alpha"); M.run(3, a); a:slash("attendance add Bob"); a:slash("attendance remove Zed"); a:slash("attendance clear"); local b = retail("Lead-Beta", "Beta", { saved = a:save() }); M.run(3, b); eq(b.env.EkWaitList_AttendMeta.backups[1].cuts["zed"] ~= nil, true); b:slash("attendance revert"); eq(att(b, "Bob-Alpha"), "33% 1/1"); eq(att(b, "Bob"), "0% 0/0");
+	b = retail("Lead-Beta", "Beta", { saved = b:save(), club = "200", guild = "Other" }); M.run(3, b); eq(#(b.env.EkWaitList_AttendMeta.backups or {}), 0); b = retail("Lead-Beta", "Beta", { saved = b:save() }); M.run(3, b); eq(#b.env.EkWaitList_AttendMeta.backups, 1); eq(att(b, "Bob-Alpha"), "33% 1/1");
+end);
+test("edit, remove, delete, prune: each does its job and undo puts back exactly what was there", function()
+	nextday(); local c = retail("Off-Alpha", "Alpha"); c.ilvl = { ["Lead-Beta"] = 600 }; M.run(3, c); local n1 = raidnight(c, "Off-Alpha", "Lead-Beta", "Bob-Alpha"); M.clock = M.clock + 30 * 86400; local n2 = raidnight(c, "Off-Alpha", "Lead-Beta"); local before = master(c);
+	local function step(cmd, who, want) c:slash("attendance " .. cmd); eq(att(c, who), want, cmd); eq(master(c) ~= before, true, cmd); c:slash("attendance undo"); eq(master(c), before, "undo " .. cmd); end
+	step("edit Bob " .. day(c, n2) .. " present", "Bob", "67% 2/2"); step("edit Lead " .. day(c, n1) .. " absent", "Lead-Beta", "33% 1/1"); step("edit Lead " .. day(c, n1) .. " 5", "Lead-Beta", "33% 1/1"); step("remove Lead", "Lead-Beta", "0% 0/0"); step("delete " .. day(c, n2), "Off", "33% 1/1"); step("prune 10", "Bob", "0% 0/0"); step("add Tank", "Tank-Beta", "33% 1/1");
+	said(c, "attendance undo", "Nothing to undo"); said(c, "attendance edit Bob", "Usage"); said(c, "attendance prune x", "Usage"); said(c, "attendance delete 13/45", "There is no raid night"); said(c, "attendance remove Nobody", "no attendance"); said(c, "attendance nights", day(c, n1) .. ": 3 present");
+	raid(c, "Off-Alpha", "Lead-Beta"); c:slash("attendance edit Lead " .. day(c) .. " absent"); M.run(20 * 60, c); eq(att(c, "Lead-Beta"), "33% 1/2", "recording leaves an edit alone");
+end);
+test("panel: list, player, night, versions, checkboxes for sending and accepting", function()
+	nextday(); local a, b = OFFICERS(); eq(a.env.EkWaitList_AttendanceFrame.shown, true); M.run(15, a, b); eq(panel(a).Empty.text:find("Nothing recorded") ~= nil, true); local n1 = raidnight(a, "Off-Alpha", "Bob-Alpha"); local n2 = raidnight(a, "Off-Alpha", "Bob-Alpha", "Zed-Beta");
+	eq(cell(a, "Bob", 2), "67%"); pick(a, "Bob"); eq(panel(a).Title.text, "Bob"); pick(a, day(a, n1)); eq(cell(a, day(a, n1), 2):find("no%*") ~= nil, true); press(a, "Undo"); press(a, "Back"); eq(cell(a, "Bob", 2), "67%"); pick(a, "Zed"); press(a, "Remove"); eq(cell(a, "Zed", 1), nil); eq(panel(a).Title.text, "Attendance");
+	press(a, "Nights"); pick(a, day(a, n2)); press(a, "Don't count"); eq(att(a, "Off"), "33% 1/1"); press(a, "Count it"); press(a, "Delete night"); eq(panel(a).Title.text, "Raid nights"); press(a, "Undo"); press(a, "Back");
+	press(a, "Sync"); local _, row = cell(a, day(a, n1), 1); eq(row.Box.shown, true); eq(row.Check.shown, false); eq(panel(a).Buttons[3].enabled, false, "nothing chosen"); pick(a, day(a, n1)); _, row = cell(a, day(a, n1), 1); eq(row.Check.shown, true); eq(panel(a).Status.text, "1 of 2 chosen"); press(a, "Select all"); eq(panel(a).Status.text, "2 of 2 chosen"); press(a, "Select none"); pick(a, day(a, n2)); press(a, "Next"); eq(panel(a).Title.text, "Send 1 nights to"); a.target = "Lead-Beta"; eq(cell(a, "Lead-Beta", 1), "Lead-Beta"); pick(a, "Officers"); eq(panel(a).Title.text, "Attendance"); _, row = cell(a, "Bob", 1); eq(row.Box.shown, false);
+	M.run(30, a, b); local p = b.popup; b.popup = nil; press(b, "Updates ("); pick(b, "All of Off-Alpha's"); eq(b.popup ~= nil, true, "asked again"); p.d.OnCancel(nil, nil, "clicked"); M.run(200, a, b); b:slash("attendance updates"); eq(panel(b).Buttons[3].enabled, false);
+	local sb = b:save(); b = retail("Lead-Beta", "Beta", { saved = sb }); M.run(100, a, b); press(b, "Updates ("); pick(b, day(a, n1)); press(b, "Add"); eq(att(b, "Bob-Alpha"), "33% 1/1"); press(b, "Select all"); press(b, "Ignore"); eq(panel(b).Empty.text:find("Nothing. Your") ~= nil, true); press(b, "Back"); press(b, "Versions"); local at = panel(b).Rows[2]; at.scripts.OnClick(at); eq(att(b, "Bob-Alpha"), "0% 0/0"); at.scripts.OnEnter(at);
+	b.env.EkWaitList_WaitFrame_ViewButton_OnClick(); eq(b.env.EkWaitList_AttendanceFrame.shown, false); b.env.EkWaitList_NextUpAttend.scripts.OnClick(); eq(b.env.EkWaitList_AttendanceFrame.shown, true); eq(panel(b).Title.text, "Choose raids to send");
+end);
+test("panel: scrolls; upgrading from a version without attendance shows Att.%", function()
+	nextday(); local c = retail("Off-Alpha", "Alpha", { saved = { EkWaitList_ShowRank = 1 } }); eq(c.env.EkWaitList_ShowRank, 0); M.run(5, c); for i = 1, 18 do c:slash("attendance track Extra" .. string.char(64 + i) .. "-X"); end local p = panel(c); eq(p.Status.text, "Not recording, 1-11 of 18"); for _ = 1, 9 do p.scripts.OnMouseWheel(p, -1); end eq(p.Status.text, "Not recording, 8-18 of 18"); eq(p.Rows[1].Cells[1].text, "* Extrah-X");
+	c.env.EkWaitList_ShowRank = 1; c = retail("Off-Alpha", "Alpha", { saved = c:save() }); eq(c.env.EkWaitList_ShowRank, 1, "own choice is kept");
+end);
+test("updates: adding a night leaves my edits on that night alone", function()
+	nextday(); local a, b = OFFICERS(); M.run(15, a, b); raid(a, "Off-Alpha", "Bob-Alpha"); raid(b, "Lead-Beta", "Bob-Alpha", "Zed-Beta"); M.run(20 * 60, a, b); a:slash("attendance edit Bob " .. day(a) .. " absent"); a.group, b.group = {}, {}; M.run(120, a, b);
+	a:slash("attendance updates add"); eq(att(a, "Zed-Beta"), "33% 1/1"); eq(att(a, "Bob"), "0% 0/0"); a:slash("sync attendance updates off"); b:slash("sync attendance Off-Alpha"); M.run(20, a, b); a.popup.d.OnAccept(); eq(att(a, "Bob"), "0% 0/0", "nor by adding a whole record");
+end);
+test("export: a table for Excel, and as CSV", function()
+	nextday(); local c = retail("Off-Alpha", "Alpha"); c.ilvl = { ["Lead-Beta"] = 600 }; said(c, "attendance export", "no attendance to export"); M.run(3, c); local n1 = raidnight(c, "Off-Alpha", "Lead-Beta"); local n2 = raidnight(c, "Off-Alpha", "Bob-Alpha"); c.env.EkWaitList_Attendance[n2].m["=cmd,\"x"] = 60; c:slash("attendance skip"); c.env.EkWaitList_Attend.Changed();
+	local d1, d2 = os.date("!%Y-%m-%d", n1 * 86400), os.date("!%Y-%m-%d", n2 * 86400); press(c, "Export"); local f = c.env.EkWaitList_ExportFrame; local lines = {}; for l in (f.Box.text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l; end
+	eq(lines[1], table.concat({ "Name", "In guild", "Attendance %", "Present", "Nights", "First iLvl", "Last iLvl", d1, d2 .. " (not counted)", d1 .. " iLvl", d2 .. " iLvl" }, "\t")); eq(#lines, 5);
+	local bob, lead; for _, l in ipairs(lines) do eq(select(2, l:gsub("\t", "")), 10, "columns"); eq(l:find("^[=+@-]"), nil, "no formula"); if (l:find("^Bob")) then bob = l; elseif (l:find("^Lead")) then lead = l; end end
+	eq(bob, "Bob\tyes\t0\t0\t0\t\t\t\tpresent\t\t"); eq(lead, "Lead-Beta\tyes\t33\t1\t1\t600\t600\tpresent\tabsent\t600\t"); f.Switch.scripts.OnClick(); eq(f.Box.text:find("Bob,yes,0,0,0,,,,present,,", 1, true) ~= nil, true); c:slash("attendance export"); eq(f.Box.text:find(",", 1, true), nil); f.Box.scripts.OnTextChanged(f.Box, true); f.Close.scripts.OnClick(); eq(f.shown, false);
+end);
+test("a 12.1.8 record is used as it is", function()
+	nextday(); local c = retail("Off-Alpha", "Alpha"); local n = night(c); c = retail("Off-Alpha", "Alpha", { saved = { EkWaitList_Attendance = { [n - 1] = { m = { bob = 40, ["zed-beta"] = 1440 }, il = { bob = 600 }, it = { bob = 5 }, n = {} } }, EkWaitList_AttendRules = {} } }); M.run(3, c); eq(att(c, "Bob"), "33% 1/1"); c:slash("attendance remove Bob"); eq(att(c, "Bob"), "0% 0/0"); c:slash("attendance undo"); eq(att(c, "Bob"), "33% 1/1");
+end);
+test("a big record is sent within the limits, and list changes go ahead of it", function()
+	nextday(); local roster = { unpack(RETAIL) }; for i = 1, 35 do roster[#roster + 1] = { "Raider" .. string.char(64 + i % 26 + 1) .. string.char(97 + math.floor(i / 26)) .. "-Burninglegion", 3 }; end local a, b = retail("Off-Alpha", "Alpha", { roster = roster }), retail("Lead-Beta", "Beta", { roster = roster }); b:slash("sync attendance updates off"); M.run(15, a, b);
+	for d = 1, 26 do local rec = { m = {}, il = {}, it = {}, n = {} }; for i = 10, #roster do local k = roster[i][1]:lower(); rec.m[k], rec.il[k], rec.it[k] = 180, 650, (night(a) - d) * 86400 + 70000; end a.env.EkWaitList_Attendance[night(a) - d] = rec; end a.env.EkWaitList_Attend.Changed();
+	said(a, "sync attendance officers", "26 nights, 35 players"); print("        " .. a.prints[1]:match("It takes.-%.")); a:slash("add Bob"); M.run(20, a, b); eq(b:names(), "Bob-Alpha", "the list did not wait"); a.lockdown = true; M.run(400, a, b); a.lockdown = false; M.run(200, a, b); b.popup.d.OnAlt(); eq(att(b, "Raiderba-Burninglegion"), "100% 26/26");
 end);
 print(string.format("\n%d passed, %d failed", pass, fail));
 os.exit(fail == 0 and 0 or 1);

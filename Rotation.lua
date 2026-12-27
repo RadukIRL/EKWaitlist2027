@@ -424,22 +424,14 @@ function R.CreatePanel()
 	local attend = CreateFrame("Button", "EkWaitList_NextUpAttend", panel, "UIPanelButtonTemplate");
 	attend:SetSize(194, 22);
 	attend:SetPoint("TOPLEFT", post, "BOTTOMLEFT", 0, -4);
-	attend:SetScript("OnClick", function()
-		if (IsInGuild()) then
-			local mode = EkWaitList_AttendSync;
-			EkWaitList_Attend.SetSync(mode == "officers" and "guild" or mode == "guild" and "off" or "officers");
-			R.UpdatePanel();
-		else
-			EkWaitList_Attend.SyncCommand("");
-		end
-	end);
+	attend:SetText("Sync attendance");
+	attend:SetScript("OnClick", function() EkWaitList_Attend.OpenSync(); end);
 	attend:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
-		GameTooltip:SetText("Click to change: officers, guild or off.\nWith one player, in or out of the guild:\n" .. EkWaitList_Slash1 .. " sync attendance <player>", 1, 1, 1);
+		GameTooltip:SetText("Send your attendance to officers, the guild or a player.\nThey choose whether to use it.", 1, 1, 1);
 		GameTooltip:Show();
 	end);
 	attend:SetScript("OnLeave", function() GameTooltip:Hide(); end);
-	panel.Attend = attend;
 
 	local sync = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall");
 	sync:SetPoint("BOTTOMLEFT", 18, 16);
@@ -489,7 +481,6 @@ function R.UpdatePanel()
 		panel.Invite:Disable();
 	end
 	panel.Post:SetText("Post status to " .. R.StatusChannel());
-	panel.Attend:SetText(EkWaitList_Attend.SyncText());
 	if (EkWaitList_Sync and EkWaitList_Sync.StatusText) then
 		panel.Sync:SetText(EkWaitList_Sync.StatusText());
 	end

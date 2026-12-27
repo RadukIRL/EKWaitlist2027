@@ -18,7 +18,7 @@ local function Widget(env, name)
 		SetText = function(s, t) s.text = t or ""; end,
 		GetText = function(s) return s.text; end,
 		Show = function(s) s.shown = true; end, Hide = function(s) s.shown = false; end,
-		SetShown = function(s, v) s.shown = v and true or false; end,
+		SetShown = function(s, v) s.shown = v and true or false; end, SetEnabled = function(s, v) s.enabled = v and true or false; end,
 		IsShown = function(s) return s.shown; end, IsVisible = function(s) return s.shown; end,
 		GetName = function() return name; end,
 		GetFrameLevel = function() return 1; end,
@@ -70,6 +70,7 @@ function M.NewClient(o)
 	end
 	env.UnitName = function(u)
 		if (u == "player") then return split(o.player); end
+		if (u == "target") then if (c.target) then return split(c.target); end return nil; end
 		local m = c.group[tonumber(u:match("%d+$"))]; if (m) then
 			if (m == M.SECRET) then return m; end
 			return split(m); end
@@ -84,11 +85,13 @@ function M.NewClient(o)
 	env.GetInstanceInfo = function() return "Somewhere", c.instance or "none"; end
 	env.C_DateAndTime = { GetCurrentCalendarTime = function() local d = os.date("!*t", M.clock + (c.o.tz or 0));
 		return { year = d.year, month = d.month, monthDay = d.day, hour = d.hour }; end };
+	env.StaticPopupDialogs = {}; env.StaticPopup_Show = function(which, text) c.popup = { which = which, text = text, d = env.StaticPopupDialogs[which] }; return c.popup; end
+	env.StaticPopup_Hide = function() c.popup = nil; end; env.UnitIsPlayer = function(u) return c.target ~= nil; end
 	env.InCombatLockdown = function() return c.combat; end
 	env.GetAverageItemLevel = function() return 1, c.ilvl and c.ilvl[o.player] or 0; end
 	env.UnitIsUnit = function(a, b) return env.UnitGUID(a) == env.UnitGUID(b); end
 	env.UnitIsConnected = function() return true; end; env.CanInspect = function(u) return not (c.far and c.far[env.UnitGUID(u)]); end
-	env.UnitGUID = function(u) if (u == "player") then return o.player; end return c.group[tonumber(u:match("%d+$"))]; end
+	env.UnitGUID = function(u) if (u == "player") then return o.player; elseif (u == "target") then return c.target; end return c.group[tonumber(u:match("%d+$"))]; end
 	env.NotifyInspect = function(u) c.inspects = (c.inspects or 0) + 1; c.inspected = env.UnitGUID(u); end; env.ClearInspectPlayer = function() end
 	env.C_PaperDollInfo = { GetInspectItemLevel = function(u) assert(env.UnitGUID(u) == c.inspected); return c.ilvl and c.ilvl[c.inspected] or 0; end };
 	env.IsInRaid = function() return #c.group > 0; end
