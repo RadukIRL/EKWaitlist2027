@@ -11,10 +11,10 @@ two differ, the newer sections are right.
 ## Credits
 
 - **Dargen** (guild Eternal Keggers, server Norgannon): original author of EkWaitList.
-- **'Q'** (guild Undead and Fabulous, server Crushridge).
 - **Tandarg** published EkWaitList on CurseForge (2012), along with
   EkRaidAttendance, EkInspect and EkBomb:
   <https://www.curseforge.com/members/tandarg/projects>.
+- **Q** (guild Undead and Fabulous, server Crushridge). updated original version
 - **Maddiefayee** (Maddie) continued it at <https://github.com/Maddiefayee/EkWaitlist>
   (Demon Hunter class support, fixes). This repository is seeded from that
   repository, with its full history kept.
