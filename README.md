@@ -69,9 +69,9 @@ from the committed files with `git archive`. The zip holds one top folder,
 
 ## Testing this version
 
-**Get the right version.** Until 12.1.8 is released, the "latest release" link
-above gives you 12.1.7. Use the `EKWaitlist2027-12.1.8.zip` you were sent. The
-AddOns list shows the version when you point at EKWaitlist2027.
+**Get the right version.** Install 12.1.8 from the
+[latest release](https://github.com/RadukIRL/EKWaitlist2027/releases/latest).
+The title bar of the window shows the version.
 
 **Before you start**
 
