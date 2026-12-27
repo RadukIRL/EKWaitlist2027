@@ -2,6 +2,7 @@
 ## Version: 12.1.8
 ## Title: EKWaitlist2027
 ## Author: Dargen (Guild: Eternal Keggers, Server: Norgannon); 'Q' (Guild: Undead and Fabulous, Server: Crushridge); Maddiefayee; 2026 retail + WoW Forever port by Raduk and Claude
+## X-Credits: Tandarg
 ## Notes: A wait list addon. Handles main and alternate character names. People can add/remove themselves using whisper commands. Tracks bench time so raid spots are handed out fairly, and shares the list between officers, across realms.
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\EKWaitlist2027\Media\EK
