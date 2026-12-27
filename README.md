@@ -29,7 +29,7 @@ until they agree to license it.
 
 ## Install
 
-1. Download **EKWaitlist2027-<version>.zip** from the
+1. Download `EKWaitlist2027-12.1.8.zip` from the
    [latest release](https://github.com/RadukIRL/EKWaitlist2027/releases/latest).
    Don't use Code > Download ZIP: that zip's folder is named
    `EKWaitlist2027-master` and the game will not load it.
