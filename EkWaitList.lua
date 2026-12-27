@@ -5,7 +5,7 @@
 --  Refer to index.html for documentation and complete change history.
 --
 --  Author: Dargen of Eternal Keggers, Norgannon.
---  Also:   'Q' of Undead and Fabulous, Crushridge; Maddiefayee (continued it).
+--  Also:   'Q' of Undead and Fabulous, Crushridge; Tandarg (published it on CurseForge); Maddiefayee (continued it).
 --  2026 retail + WoW Forever port: Raduk and Claude.
 --          http://www.eternalkeggers.net
 --
@@ -477,7 +477,7 @@ function EkWaitList_ShowVersion(print2)
 	-- --------------
 	-- Display current version of the addon.
 	-- --------------
-	local text = "EkWaitList " .. EkWaitList_Version .. " by Dargen (Eternal Keggers, Norgannon), 'Q' (Undead and Fabulous, Crushridge) and Maddiefayee; 2026 port by Raduk and Claude."
+	local text = "EkWaitList " .. EkWaitList_Version .. " by Dargen (Eternal Keggers, Norgannon), 'Q' (Undead and Fabulous, Crushridge), Tandarg and Maddiefayee; 2026 port by Raduk and Claude."
 	if (print2) then
 		EkWaitList_Print2(text);
 	else
