@@ -547,9 +547,9 @@ EkWaitList_TEXT_PromptWindow_Button_No = "No";
 -- -----
 
 -- View button on the wait list window
-EkWaitList_TEXT_Waitlist_View_Button = "View";
-EkWaitList_TEXT_Waitlist_View_Button_Tooltip1 = "View data";
-EkWaitList_TEXT_Waitlist_View_Button_Tooltip2 = "List everyone's raid attendance in the chat window.";
+EkWaitList_TEXT_Waitlist_View_Button = "Attendance";
+EkWaitList_TEXT_Waitlist_View_Button_Tooltip1 = "Attendance";
+EkWaitList_TEXT_Waitlist_View_Button_Tooltip2 = "Show or hide the attendance panel.";
 
 -- Attendance percentage column title and tooltip.
 EkWaitList_TEXT_Waitlist_Percent_Column_Title = "Att.%";

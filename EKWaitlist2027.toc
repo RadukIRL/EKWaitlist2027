@@ -39,6 +39,7 @@
 ## SavedVariables: EkWaitList_Attendance
 ## SavedVariables: EkWaitList_AttendRules
 ## SavedVariables: EkWaitList_AttendSync
+## SavedVariables: EkWaitList_AttendPanel
 ## SavedVariables: EkWaitList_HomeRealm
 ## SavedVariables: EkWaitList_GuildOwner
 ## SavedVariables: EkWaitList_GuildStash

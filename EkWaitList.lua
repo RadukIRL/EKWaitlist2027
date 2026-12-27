@@ -3627,11 +3627,11 @@ end
 
 function EkWaitList_WaitFrame_ViewButton_OnClick()
 	-- ----------
-	-- User clicked on the button to view the attendance percentage data.
+	-- User clicked on the button that shows or hides the attendance panel.
 	-- ----------
 	EkWaitList_GuildRoster();
 
-	EkWaitList_Attend.PrintAll();
+	EkWaitList_Attend.TogglePanel();
 end
 
 function EkWaitList_WaitFrame_ViewButton_OnEnter(self)

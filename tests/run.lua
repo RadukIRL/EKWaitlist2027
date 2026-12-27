@@ -344,7 +344,7 @@ test("command: attendance, att, <name>, add, skip", function()
 	nextday(); local a, b = retail("Off-Alpha", "Alpha"), retail("Lead-Beta", "Beta"); M.run(15, a, b);
 	a.prints = {}; a:slash("attendance"); eq(has(a.prints, "No attendance yet"), true); a:slash("attendance skip"); eq(has(a.prints, "Nothing is recorded"), true);
 	a:slash("attendance add Bob"); M.run(15, a, b); eq(att(b, "Bob-Alpha"), "33% 1/1"); a.prints = {}; a:slash("att"); eq(has(a.prints, "Bob: 33% (1 of 1 nights since"), true);
-	a.prints = {}; a:slash("attendance bob"); eq(has(a.prints, "Bob: 33%"), true); a.prints = {}; a.env.EkWaitList_WaitFrame_ViewButton_OnClick(); eq(has(a.prints, "Bob: 33%"), true, "View button");
+	a.prints = {}; a:slash("attendance bob"); eq(has(a.prints, "Bob: 33%"), true); 
 	b:slash("attendance skip"); M.run(15, a, b); eq(att(a, "Bob"), "0% 0/0", "skipped"); a:slash("attendance skip"); M.run(15, a, b); eq(att(b, "Bob-Alpha"), "33% 1/1", "counted again");
 	a.prints = {}; a:slash("attendance nobody"); eq(has(a.prints, "not in the guild"), true); a.prints = {}; a:slash("help"); eq(has(a.prints, "attendance"), true);
 end);
@@ -443,6 +443,15 @@ end);
 test("Next up panel: sync button cycles officers, guild, off", function()
 	local c = retail("Off-Alpha", "Alpha"); M.run(5, c); local click = c.env.EkWaitList_NextUpAttend.scripts.OnClick;
 	click(); eq(c.env.EkWaitList_AttendSync, "guild"); click(); eq(c.env.EkWaitList_AttendSync, "off"); click(); eq(c.env.EkWaitList_AttendSync, "officers");
+end);
+test("attendance panel: shows everyone, scrolls, tooltip, click, button; upgrading shows Att.% instead of rank", function()
+	nextday(); local c = retail("Off-Alpha", "Alpha", { saved = { EkWaitList_ShowRank = 1 } }); eq(c.env.EkWaitList_ShowRank, 0, "old saved setting"); M.run(5, c);
+	local p = c.env.EkWaitList_AttendanceFrame; eq(p.shown, true); eq(p.Empty.text:find("Nothing recorded") ~= nil, true); eq(p.Status.text, "Not recording");
+	c:slash("attendance track Newbie-X"); raid(c, "Off-Alpha", "Lead-Beta"); c.ilvl = { ["Lead-Beta"] = 612 }; M.run(20 * 60, c);
+	eq(p.Rows[1].Name.text .. p.Rows[1].Percent.text .. p.Rows[1].Level.text, "Lead-Beta33%612"); eq(p.Rows[3].Name.text, "* Newbie-X"); eq(p.Rows[4].Name.text, ""); eq(p.Empty.text, ""); eq(p.Status.text, "Recording");
+	c.prints = {}; p.Rows[1].scripts.OnClick(p.Rows[1]); eq(has(c.prints, "item level 612"), true); p.Rows[1].scripts.OnEnter(p.Rows[1]); p.Rows[4].scripts.OnEnter(p.Rows[4]); p.Rows[4].scripts.OnClick(p.Rows[4]);
+	for i = 1, 15 do c:slash("attendance track Extra" .. string.char(64 + i) .. "-X"); end M.run(3, c); eq(p.Status.text, "Recording, 1-12 of 18 (scroll)"); for _ = 1, 9 do p.scripts.OnMouseWheel(p, -1); end eq(p.Status.text, "Recording, 7-18 of 18 (scroll)"); for _ = 1, 9 do p.scripts.OnMouseWheel(p, 1); end eq(p.Rows[1].Name.text, "Lead-Beta");
+	c.env.EkWaitList_WaitFrame_ViewButton_OnClick(); eq(p.shown, false); c.env.EkWaitList_ShowRank = 1; local saved = c:save(); c = retail("Off-Alpha", "Alpha", { saved = saved }); eq(c.env.EkWaitList_AttendanceFrame.shown, false, "stays hidden"); eq(c.env.EkWaitList_ShowRank, 1, "own choice is kept");
 end);
 print(string.format("\n%d passed, %d failed", pass, fail));
 os.exit(fail == 0 and 0 or 1);

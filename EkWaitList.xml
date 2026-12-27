@@ -1553,7 +1553,7 @@
 				<Frames>
 					<Button name="EkWaitList_WaitFrame_ViewButton" inherits="UIPanelButtonTemplate" text="EkWaitList_TEXT_Waitlist_View_Button">
 						<Size>
-							<AbsDimension x="50" y="20"/>
+							<AbsDimension x="90" y="20"/>
 						</Size>
 						<Anchors>
 							<Anchor point="TOPRIGHT">

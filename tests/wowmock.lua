@@ -18,6 +18,7 @@ local function Widget(env, name)
 		SetText = function(s, t) s.text = t or ""; end,
 		GetText = function(s) return s.text; end,
 		Show = function(s) s.shown = true; end, Hide = function(s) s.shown = false; end,
+		SetShown = function(s, v) s.shown = v and true or false; end,
 		IsShown = function(s) return s.shown; end, IsVisible = function(s) return s.shown; end,
 		GetName = function() return name; end,
 		GetFrameLevel = function() return 1; end,

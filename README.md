@@ -84,12 +84,12 @@ AddOns list shows the version when you point at EKWaitlist2027.
 
 | # | Who | Do this | Expect |
 |---|---|---|---|
-| 1 | Anyone | Log in, open and move the window, `/reload` | No errors; the window stays where you put it |
+| 1 | Anyone | Log in, open and move the window, `/reload` | No errors; the title says 12.1.8, the Attendance panel is under Next up, and the window stays where you put it |
 | 2 | Anyone | Change some options, `/reload` | They stay as you set them |
 | 3 | Two officers, on different realms if you can | Each adds a different player; wait 15 seconds | Both see both players, with the right names |
 | 4 | Officer | Turn on whisper commands in the options; someone whispers `wl add`, then `wl remove` | They are added, removed, and get replies |
 | 5 | Raid leader | Leave a player on the list for a while, then click **Invite** in Next up | They are invited, leave the list on joining, and their bench time clears for every officer |
-| 6 | Raid leader | Stand near the raid in a raid instance, out of combat, for 20 minutes; then `/ekwl attendance` | Everyone in the raid and on the bench is listed; mains show an item level |
+| 6 | Raid leader | Stand near the raid in a raid instance, out of combat, for 20 minutes; then look at the Attendance panel | Everyone in the raid and on the bench is listed; mains show an item level |
 | 7 | Two officers | Compare `/ekwl attendance` a few minutes after the raid | The same numbers |
 | 8 | Two players, one not in the guild | `/ekwl sync attendance <player>`; the other accepts with the command shown | Nothing is exchanged before accepting; afterwards both have it |
 | 9 | Player without a guild | `/ekwl attendance set members everyone`, then raid | Everyone who raids with them is recorded |
@@ -144,7 +144,11 @@ the raid or on the wait list, in any mix, so sitting on the bench counts as
 showing up. Attendance is nights present out of nights raided since the
 player's first night, over the last 60 days. Alts count for their main.
 
-- `/ekwl attendance` lists everyone; `/ekwl attendance <name>` shows a player
+- The **Attendance** panel under **Next up** lists everyone with their
+  attendance and item level (`*` = not in the guild). Point at a player for
+  details, click for their nights, scroll for more. The **Attendance** button at
+  the top of the window shows or hides it.
+- `/ekwl attendance` lists everyone in chat; `/ekwl attendance <name>` shows a player
   night by night. The player tooltip shows it too, and so does the
   **Att.%** column. That column can also show guild rank: the small button in
   its heading switches between them.

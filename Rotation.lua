@@ -457,6 +457,7 @@ function R.CreatePanel()
 	end);
 	panel:SetScript("OnShow", function() R.UpdatePanel(); end);
 	R.UpdatePanel();
+	EkWaitList_Attend.CreatePanel(panel);
 end
 
 function R.UpdatePanel()

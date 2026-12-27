@@ -34,6 +34,7 @@
 EkWaitList_Attendance = {};
 EkWaitList_AttendRules = {};           -- Saved: { set = { [rule] = value or false (off) }, mod }
 EkWaitList_AttendSync = "officers";    -- Saved: "officers", "guild" or "off"
+EkWaitList_AttendPanel = nil;          -- Saved: 1 == show the attendance panel, 0 == hide it
 
 EkWaitList_Attend = {};
 local A = EkWaitList_Attend;
@@ -723,12 +724,13 @@ end
 -- ------
 -- Commands
 -- ------
-function A.PrintAll()
+function A.List()
+	-- Everyone who is tracked, best attendance first: { name, percent, level, outside }.
 	local list = {};
 	Stats();
-	local function Add(name, key)
+	local function Add(name, key, outside)
 		if (stats[key]) then
-			table.insert(list, { name = name, percent = (A.Percent(name)) });
+			table.insert(list, { name = name, percent = (A.Percent(name)), level = stats[key].il2, outside = outside });
 		end
 	end
 	for i = 1, #EkWaitList_GuildInfo do
@@ -739,9 +741,18 @@ function A.PrintAll()
 	end
 	for key, name in pairs(outsiders) do
 		if (not InGuild(name)) then
-			Add(name, key);
+			Add(name, key, IsInGuild());
 		end
 	end
+	table.sort(list, function(a, b)
+		if (a.percent ~= b.percent) then return a.percent > b.percent; end
+		return a.name < b.name;
+	end);
+	return list;
+end
+
+function A.PrintAll()
+	local list = A.List();
 	if (#list == 0) then
 		EkWaitList_Print("No attendance yet. It is recorded while you raid.");
 		if (not IsInGuild() and Rule("members") == "guild") then
@@ -749,14 +760,9 @@ function A.PrintAll()
 		end
 		return;
 	end
-	table.sort(list, function(a, b)
-		if (a.percent ~= b.percent) then return a.percent > b.percent; end
-		return a.name < b.name;
-	end);
 	EkWaitList_Print("Attendance" .. (Rule("days") and (", last " .. Rule("days") .. " days") or "") .. ":");
 	for i = 1, #list do
-		EkWaitList_Print2(list[i].name .. (IsInGuild() and not InGuild(list[i].name) and " (not in guild)" or "")
-			.. ": " .. A.Summary(list[i].name));
+		EkWaitList_Print2(list[i].name .. (list[i].outside and " (not in guild)" or "") .. ": " .. A.Summary(list[i].name));
 	end
 end
 
@@ -891,6 +897,126 @@ function A.Command(command, rest)
 		PrintPlayer(name);
 	end
 	return true;
+end
+
+-- ------
+-- "Attendance" panel, below "Next up"
+-- ------
+local ROWS = 12;
+local panel;
+
+function A.CreatePanel(anchor)
+	-- Called at login by Rotation.lua, with the "Next up" panel.
+	if (panel) then
+		return;
+	end
+	if (EkWaitList_AttendPanel == nil) then
+		-- First login with attendance. Earlier versions had none, and saved "show rank" for the last column.
+		EkWaitList_AttendPanel = 1;
+		EkWaitList_ShowRank = 0;
+	end
+	panel = CreateFrame("Frame", "EkWaitList_AttendanceFrame", EkWaitList_Frame_, "BackdropTemplate");
+	panel:SetSize(230, 262);
+	panel:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0);
+	panel:SetBackdrop(BACKDROP_DIALOG_32_32);
+	panel:EnableMouse(true);
+	panel:EnableMouseWheel(true);
+	panel.offset = 0;
+
+	local function Text(parent, font, justify, left, width, top, text)
+		local fs = parent:CreateFontString(nil, "ARTWORK", font);
+		fs:SetPoint("TOPLEFT", left, top);
+		fs:SetSize(width, 14);
+		fs:SetJustifyH(justify);
+		fs:SetText(text);
+		return fs;
+	end
+	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal");
+	title:SetPoint("TOP", 0, -16);
+	title:SetText("Attendance");
+	Text(panel, "GameFontNormalSmall", "LEFT", 18, 106, -34, "Name");
+	Text(panel, "GameFontNormalSmall", "RIGHT", 124, 40, -34, "Att.%");
+	Text(panel, "GameFontNormalSmall", "RIGHT", 164, 48, -34, "iLvl");
+
+	panel.Rows = {};
+	for i = 1, ROWS do
+		local row = CreateFrame("Button", nil, panel);
+		row:SetSize(194, 15);
+		row:SetPoint("TOPLEFT", 18, -50 - (i - 1) * 15);
+		row.Name = Text(row, "GameFontHighlightSmall", "LEFT", 0, 106, 0, "");
+		row.Percent = Text(row, "GameFontHighlightSmall", "RIGHT", 106, 40, 0, "");
+		row.Level = Text(row, "GameFontHighlightSmall", "RIGHT", 146, 48, 0, "");
+		row:SetScript("OnClick", function(self)
+			if (self.player) then
+				PrintPlayer(self.player);
+			end
+		end);
+		row:SetScript("OnEnter", function(self)
+			if (self.player) then
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
+				GameTooltip:SetText(self.player .. (self.outside and " (not in guild)" or "") .. "\n" .. A.Summary(self.player)
+					.. "\nClick to list the nights in chat.", 1, 1, 1);
+				GameTooltip:Show();
+			end
+		end);
+		row:SetScript("OnLeave", function() GameTooltip:Hide(); end);
+		panel.Rows[i] = row;
+	end
+	panel.Empty = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall");
+	panel.Empty:SetPoint("TOPLEFT", 18, -54);
+	panel.Empty:SetPoint("RIGHT", -18, 0);
+	panel.Empty:SetJustifyH("LEFT");
+	panel.Status = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall");
+	panel.Status:SetPoint("BOTTOMLEFT", 18, 16);
+
+	panel:SetScript("OnMouseWheel", function(self, delta)
+		self.offset = self.offset - delta * 3;
+		A.UpdatePanel();
+	end);
+	panel.elapsed = 0;
+	panel:SetScript("OnUpdate", function(self, elapsed)
+		self.elapsed = self.elapsed + elapsed;
+		if (self.elapsed >= 2) then
+			self.elapsed = 0;
+			A.UpdatePanel();
+		end
+	end);
+	panel:SetScript("OnShow", function() A.UpdatePanel(); end);
+	panel:SetShown(EkWaitList_AttendPanel == 1);
+	A.UpdatePanel();
+end
+
+function A.TogglePanel()
+	EkWaitList_AttendPanel = (EkWaitList_AttendPanel == 1) and 0 or 1;
+	if (panel) then
+		panel:SetShown(EkWaitList_AttendPanel == 1);
+		A.UpdatePanel();
+	end
+end
+
+function A.UpdatePanel()
+	if (not panel or not panel:IsVisible()) then
+		return;
+	end
+	EkWaitList_GetGuildInfo(1);
+	local list = A.List();
+	panel.offset = math.max(0, math.min(panel.offset, #list - ROWS));
+	for i = 1, ROWS do
+		local row, e = panel.Rows[i], list[i + panel.offset];
+		row.player, row.outside = e and e.name, e and e.outside;
+		row.Name:SetText(e and ((e.outside and "* " or "") .. e.name) or "");
+		row.Percent:SetText(e and (e.percent .. "%") or "");
+		row.Level:SetText(e and e.level or "");
+	end
+	if (#list > 0) then
+		panel.Empty:SetText("");
+	elseif (not IsInGuild() and Rule("members") == "guild") then
+		panel.Empty:SetText("You are not in a guild. To track whoever raids with you, type\n" .. EkWaitList_Slash1 .. " attendance set members everyone");
+	else
+		panel.Empty:SetText("Nothing recorded yet. It fills in while you raid.");
+	end
+	panel.Status:SetText((A.IsRaidNight() and "Recording" or "Not recording")
+		.. (#list > ROWS and string.format(", %d-%d of %d (scroll)", panel.offset + 1, panel.offset + ROWS, #list) or ""));
 end
 
 -- ------
